@@ -3092,7 +3092,8 @@
     };
   }
 
-  // 롤오프: 50%까지는 그대로, 그 위는 기울기가 1에서 0.36까지 줄어드는 어깨 곡선 (세기 100이면 흰색이 약 214).
+  const ROLLOFF_KNEE = 0.4;
+  // (이전) 롤오프: 50%까지는 그대로, 그 위는 기울기가 1에서 0.36까지 줄어드는 어깨 곡선 (세기 100이면 흰색이 약 214).
   // desat: 필름처럼 아주 밝은 곳일수록 색을 살짝 빼서 하얗게 "넘어가는" 느낌을 만든다 (밝기별 비율).
   // 처음(60%부터, 흰색 235)은 너무 약해서 거의 티가 안 났다.
   let rolloffTableCache = { amount: -1, tables: null };
@@ -3100,18 +3101,22 @@
     if (rolloffTableCache.amount === amount) return rolloffTableCache.tables;
     const curve = new Float32Array(256);
     const desat = new Float32Array(256);
-    const c = 0.32 * amount;
+    const warm = new Float32Array(256);
+    // 두 번째 조정(사용자: 아직 미미하다): 시작 40%, 100이면 흰색 약 191의 크림빛 매트 하이라이트
+    const c = 0.42 * amount;
     for (let i = 0; i < 256; i++) {
       const x = i / 255;
-      if (x <= 0.5) curve[i] = i;
+      if (x <= ROLLOFF_KNEE) curve[i] = i;
       else {
-        const t = (x - 0.5) / 0.5;
-        curve[i] = (0.5 + 0.5 * (t - c * t * t)) * 255;
+        const t = (x - ROLLOFF_KNEE) / (1 - ROLLOFF_KNEE);
+        curve[i] = (ROLLOFF_KNEE + (1 - ROLLOFF_KNEE) * (t - c * t * t)) * 255;
       }
-      const s = Math.min(1, Math.max(0, (x - 0.55) / 0.4));
-      desat[i] = amount * 0.35 * s * s * (3 - 2 * s);
+      const s = Math.min(1, Math.max(0, (x - 0.5) / 0.45));
+      const w = s * s * (3 - 2 * s);
+      desat[i] = amount * 0.5 * w;   // 밝은 곳 색 빼기 최대 50%
+      warm[i] = amount * w;          // 밝은 곳 크림빛 (R+6 G+3 B−5 @100)
     }
-    rolloffTableCache = { amount, tables: { curve, desat } };
+    rolloffTableCache = { amount, tables: { curve, desat, warm } };
     return rolloffTableCache.tables;
   }
 
@@ -3492,8 +3497,11 @@
     const splitColors = SPLIT_TONE_STYLES[fx.splitToneStyle] || SPLIT_TONE_STYLES['teal-orange'];
     const splitWeights = fx.splitTone > 0 ? getToneWeights() : null;
     // 녹색 톤: 최대 45° 돌리고, 청록 쪽(+)은 최대 12% 어둡게, 노란 쪽(−)은 최대 6% 밝게
-    const greenMatrix = fx.greenTone !== 0 ? getHueRotateMatrix(fx.greenTone * 45) : null;
-    const greenToneLight = fx.greenTone > 0 ? -0.12 * fx.greenTone : -0.06 * fx.greenTone;
+    // 녹색 톤(두 번째 조정, 사용자: 아직 미미하다): 최대 65° 돌리고,
+    // 청록 쪽(+)은 최대 20% 어둡게, 노란 쪽(−)은 최대 10% 밝게, 둘 다 초록 채도 +20%
+    const greenMatrix = fx.greenTone !== 0 ? getHueRotateMatrix(fx.greenTone * 65) : null;
+    const greenToneLight = fx.greenTone > 0 ? -0.2 * fx.greenTone : -0.1 * fx.greenTone;
+    const greenToneSat = 0.2 * Math.abs(fx.greenTone);
     // 반복문 안에서 객체를 찾지 않도록 지역 변수로 꺼내 둔다
     const fxDensity = fx.density, fxSplit = fx.splitTone;
     const splitSR = splitColors.shadow[0], splitSG = splitColors.shadow[1], splitSB = splitColors.shadow[2];
@@ -3630,17 +3638,20 @@
             // 초록이 가장 크면 120° 쪽, 빨강이 가장 크면(노란 녹색·올리브) 60° 아래쪽
             const hue = max === g ? 60 * ((b - r) / d) + 120 : 60 * ((g - b) / d);
             let wgt = Math.max(0, 1 - Math.abs(hue - 110) / 60);
-            wgt = wgt * wgt * (3 - 2 * wgt) * Math.min(1, d / 20);
+            wgt = wgt * wgt * (3 - 2 * wgt) * Math.min(1, d / 12);
             if (wgt > 0) {
               const m = greenMatrix;
               const nr = m[0] * r + m[1] * g + m[2] * b;
               const ng = m[3] * r + m[4] * g + m[5] * b;
               const nb = m[6] * r + m[7] * g + m[8] * b;
-              // 청록 쪽은 살짝 어둡고 차분하게, 노란 쪽은 살짝 밝게
+              r += (nr - r) * wgt; g += (ng - g) * wgt; b += (nb - b) * wgt;
+              // 색을 진하게 한 뒤 청록 쪽은 어둡고 깊게, 노란 쪽은 밝게
+              const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+              const ks = 1 + greenToneSat * wgt;
               const tone = 1 + greenToneLight * wgt;
-              r = (r + (nr - r) * wgt) * tone;
-              g = (g + (ng - g) * wgt) * tone;
-              b = (b + (nb - b) * wgt) * tone;
+              r = (gray + ks * (r - gray)) * tone;
+              g = (gray + ks * (g - gray)) * tone;
+              b = (gray + ks * (b - gray)) * tone;
             }
           }
         }
@@ -3737,17 +3748,19 @@
           // 그래서 밝기에만 곡선을 걸고, 세 채널을 같은 비율로 줄여 색은 유지한다.
           let li = (0.2126 * r + 0.7152 * g + 0.0722 * b) | 0;
           if (li < 0) li = 0; else if (li > 255) li = 255;
-          if (li > 127) {
+          if (li > ROLLOFF_KNEE * 255) {
             const ratio = rolloffTable.curve[li] / li;
             r *= ratio; g *= ratio; b *= ratio;
-            // 아주 밝은 곳은 색을 살짝 빼서 하얗게 넘어가게
+            // 밝은 곳은 색을 빼고 크림빛을 얹어 하얗게 "넘어가는" 매트한 하이라이트로
             const lum = rolloffTable.curve[li];
-            const k = rolloffTable.desat[lum | 0];
+            const k = rolloffTable.desat[li];
             if (k > 0) {
               r += (lum - r) * k;
               g += (lum - g) * k;
               b += (lum - b) * k;
             }
+            const wm = rolloffTable.warm[li];
+            r += 6 * wm; g += 3 * wm; b -= 5 * wm;
           }
         }
       }
