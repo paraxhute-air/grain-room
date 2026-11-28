@@ -2874,18 +2874,80 @@
     });
   }
 
+  // ===== 슬라이더를 끄는 동안 작은 미리보기 =====
+  // 마지막으로 원래 크기로 그린 시간이 이보다 길 때만, 끄는 동안 가로세로 절반 크기로 그린다.
+  const PREVIEW_THRESHOLD_MS = 50;
+  const PREVIEW_SCALE = 0.5;
+  let lastFullRenderMs = 0;
+  let sliderPointerActive = false;
+  let previewShown = false; // 지금 화면이 작은 미리보기인지
+  let previewSource = { pixels: null, src: null };
+  const previewCanvas = document.createElement('canvas');
+  const previewCtx = previewCanvas.getContext('2d', { willReadFrequently: true });
+
+  // 슬라이더를 누르는 순간부터 손을 뗄 때까지 (저장 창의 품질 슬라이더는 그림과 상관없어서 뺀다)
+  document.addEventListener('pointerdown', (e) => {
+    if (e.target instanceof HTMLInputElement && e.target.type === 'range' && e.target.id !== 'downloadQuality') {
+      sliderPointerActive = true;
+    }
+  }, true);
+  const endSliderPointer = () => {
+    if (!sliderPointerActive) return;
+    sliderPointerActive = false;
+    // 미리보기를 보여 줬다면 손을 뗄 때 원래 크기로 다시 그린다
+    if (previewShown) scheduleApply();
+  };
+  window.addEventListener('pointerup', endSliderPointer);
+  window.addEventListener('pointercancel', endSliderPointer);
+
+  // 원본 픽셀을 미리보기 크기로 줄인 것. 원본이 바뀌면(자르기·회전·사진 전환) 다시 만든다.
+  function getPreviewSource(imgData, sw, sh) {
+    const src = imgData.originalPixels;
+    if (previewSource.src === src && previewSource.pixels && previewSource.pixels.width === sw && previewSource.pixels.height === sh) {
+      return previewSource.pixels;
+    }
+    const full = document.createElement('canvas');
+    full.width = src.width; full.height = src.height;
+    full.getContext('2d').putImageData(src, 0, 0);
+    previewCanvas.width = sw; previewCanvas.height = sh;
+    previewCtx.imageSmoothingQuality = 'high';
+    previewCtx.drawImage(full, 0, 0, sw, sh);
+    previewSource = { src, pixels: previewCtx.getImageData(0, 0, sw, sh) };
+    return previewSource.pixels;
+  }
+
   function applyEffects() {
     if (currentIndex === -1 || !images[currentIndex]) return;
     const imgData = images[currentIndex];
     const w = canvas.width;
     const h = canvas.height;
-    
 
-    
-    // Main canvas context using global textOverlay
-    // IMPORTANT: Ensure global textOverlay matches current index logic if we just switched? 
-    // Yes, switchImage updates textOverlay global variable.
-    renderImageToContext(ctx, imgData, w, h, false, textOverlay);
+    const usePreview = sliderPointerActive && !isBypassMode
+      && lastFullRenderMs > PREVIEW_THRESHOLD_MS && Math.max(w, h) >= 800;
+    if (!usePreview) {
+      // Main canvas context using global textOverlay (switchImage keeps it in sync)
+      const t0 = performance.now();
+      renderImageToContext(ctx, imgData, w, h, false, textOverlay);
+      lastFullRenderMs = performance.now() - t0;
+      previewShown = false;
+      return;
+    }
+
+    // 사진은 절반 크기로 그려 화면 크기로 늘리고, 글자는 원래 크기로 그 위에 그린다
+    // (글자를 그릴 때 노트 터치 영역 좌표도 저장되므로 원래 크기 기준이어야 한다)
+    const sw = Math.max(1, Math.round(w * PREVIEW_SCALE));
+    const sh = Math.max(1, Math.round(h * PREVIEW_SCALE));
+    const smallPixels = getPreviewSource(imgData, sw, sh);
+    previewCanvas.width = sw; previewCanvas.height = sh;
+    renderImageToContext(previewCtx, { ...imgData, originalPixels: smallPixels }, sw, sh, false, null,
+      { previewScale: PREVIEW_SCALE, skipOverlay: true });
+    ctx.save();
+    ctx.clearRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(previewCanvas, 0, 0, sw, sh, 0, 0, w, h);
+    ctx.restore();
+    drawTextOverlay(ctx, w, h, textOverlay, false, getFramePadding(imgData.settings || DEFAULT_SETTINGS, w, h));
+    previewShown = true;
   }
 
   // Brightness weights for split toning (index = luma 0..255).
@@ -3216,7 +3278,9 @@
     return table;
   }
 
-  function renderImageToContext(targetCtx, imgData, w, h, isExport = false, overlayData = null) {
+  // options.previewScale: 작게 그리는 미리보기 배율(그레인 블록 크기를 맞춘다)
+  // options.skipOverlay: 글자 오버레이를 그리지 않는다 (미리보기에서는 원래 크기로 따로 그린다)
+  function renderImageToContext(targetCtx, imgData, w, h, isExport = false, overlayData = null, options = {}) {
     // 0. Bypass Mode (only for main canvas interaction, not export)
     if (isBypassMode && !isExport) {
       targetCtx.putImageData(imgData.originalPixels, 0, 0);
@@ -3270,6 +3334,8 @@
         fad = parseInt(fade.value) / 100;
         gIntensity = parseInt(grainIntensity.value) / 100;
         gSize = parseInt(grainSize.value);
+        // 작게 그릴 때는 그레인 블록도 같은 비율로 줄여, 화면 크기로 늘렸을 때 입자 크기가 같게 보이게 한다
+        if (options.previewScale) gSize = Math.max(1, Math.round(gSize * options.previewScale));
         gColor = parseInt(grainColor.value) / 100;
         gDist = parseInt(grainDistribution.value) / 100;
         vigAmount = parseInt(vignette.value);
@@ -3560,20 +3626,25 @@
     }
 
     // 9. Text Overlay
-    let finalPadding = 0;
-    if (frameEnable && frame !== 'none') {
-        const marginType = s.frameMargin || 'small';
-        let marginRatio = 0.05;
-        if (marginType === 'medium') marginRatio = 0.10;
-        else if (marginType === 'large') marginRatio = 0.15;
-        finalPadding = Math.min(w, h) * marginRatio;
-    }
+    if (options.skipOverlay) return;
+    const finalPadding = getFramePadding(s, w, h);
     
     // Use provided overlayData or fallback to global textOverlay (though passed should be preferred)
     // If overlayData is null, maybe we shouldn't draw? Or fallback?
     // In applyEffects we pass global textOverlay. In download we pass specific.
     const tOverlay = overlayData || textOverlay;
     drawTextOverlay(targetCtx, w, h, tOverlay, isExport, finalPadding);
+  }
+
+  // 프레임을 켰을 때 사진 둘레 여백 (글자 위치를 맞출 때 쓴다)
+  function getFramePadding(s, w, h) {
+    const frame = s.frame || 'none';
+    if (s.frameEnable === false || frame === 'none') return 0;
+    const marginType = s.frameMargin || 'small';
+    let marginRatio = 0.05;
+    if (marginType === 'medium') marginRatio = 0.10;
+    else if (marginType === 'large') marginRatio = 0.15;
+    return Math.min(w, h) * marginRatio;
   }
 
   // ===== Text Overlay Rendering =====
