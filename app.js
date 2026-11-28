@@ -61,6 +61,7 @@
   const halation = document.getElementById('halation');
   const splitToneStyleGroup = document.getElementById('splitToneStyle');
   const blendModeGroup = document.getElementById('blendMode');
+  const grainPresetGroup = document.getElementById('grainPresets');
 
   // Filter controls
   const brightness = document.getElementById('brightness');
@@ -1105,6 +1106,7 @@
       restorePresetState(s);
     }
     updateAutoCorrectButton();
+    updateGrainPresetButtons();
   }
 
   // ===== Controls Event Listeners =====
@@ -1182,6 +1184,7 @@
       snapshotBeforeSliderEdit();
       if (activePresetId) clearPresetState();
       if (Object.values(autoCorrectTargets).includes(slider)) clearAutoCorrectState();
+      if (GRAIN_PRESET_SLIDERS.includes(slider)) updateGrainPresetButtons();
       updateValueDisplay(slider);
       saveCurrentSettings(); // Save live
       scheduleApply();
@@ -1308,6 +1311,47 @@
     btn.classList.add('active');
     currentBlendMode = btn.dataset.value;
     clearPresetState();
+    updateGrainPresetButtons();
+    saveCurrentSettings();
+    scheduleApply();
+  });
+
+  // ===== 그레인 필름 감도 버튼 =====
+  // 감도가 높을수록 입자가 크고 색 얼룩이 많다. 고운 필름일수록 밝은 곳을 깨끗하게 둔다(분포↑).
+  const GRAIN_PRESETS = {
+    '100': { grainIntensity: 18, grainSize: 1, grainColor: 15, grainDistribution: 60, blendMode: 'overlay' },
+    '400': { grainIntensity: 32, grainSize: 1, grainColor: 30, grainDistribution: 50, blendMode: 'overlay' },
+    '1600': { grainIntensity: 55, grainSize: 2, grainColor: 45, grainDistribution: 30, blendMode: 'overlay' },
+  };
+  const GRAIN_PRESET_SLIDERS = [grainIntensity, grainSize, grainColor, grainDistribution];
+
+  // 지금 그레인 값이 어떤 버튼과 정확히 같을 때만 그 버튼을 선택 표시한다
+  function updateGrainPresetButtons() {
+    grainPresetGroup.querySelectorAll('.btn-option').forEach((b) => {
+      const preset = GRAIN_PRESETS[b.dataset.grainPreset];
+      const matches = GRAIN_PRESET_SLIDERS.every((el) => Number(el.value) === preset[el.id])
+        && currentBlendMode === preset.blendMode;
+      b.classList.toggle('active', matches);
+    });
+  }
+
+  grainPresetGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-option');
+    if (!btn || currentIndex === -1) return;
+    const preset = GRAIN_PRESETS[btn.dataset.grainPreset];
+    if (!preset) return;
+    saveSnapshot('light');
+    // 그레인 값만 바꾼다 (다른 설정은 그대로)
+    GRAIN_PRESET_SLIDERS.forEach((el) => {
+      el.value = String(preset[el.id]);
+      updateValueDisplay(el);
+      el.dispatchEvent(new Event('sliderstepperchange'));
+    });
+    currentBlendMode = preset.blendMode;
+    blendModeGroup.querySelectorAll('.btn-option').forEach((b) => b.classList.toggle('active', b.dataset.value === currentBlendMode));
+    // 직접 조절할 때처럼 전체 룩 프리셋 선택은 푼다
+    if (activePresetId) clearPresetState();
+    updateGrainPresetButtons();
     saveCurrentSettings();
     scheduleApply();
   });
