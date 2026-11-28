@@ -1217,8 +1217,8 @@
   // ===== 자동 보정 =====
   // 원본 픽셀을 분석해 밝기·대비·색온도 슬라이더 값을 구한다.
   // renderImageToContext의 처리 순서(밝기 더하기 → 128 기준 대비 → 색온도 R+t, B−t)를 거꾸로 풀어서 계산한다.
-  const AUTO_CORRECT_STRENGTH = 0.5; // 완전 보정 목표까지 절반만 간다
-  const AUTO_CORRECT_LIMIT = 30; // 슬라이더 값 상한(±)
+  const AUTO_CORRECT_STRENGTH = 0.75; // 완전 보정 목표까지 75%만 간다
+  const AUTO_CORRECT_LIMIT = 60; // 슬라이더 값 상한(±)
 
   function computeAutoCorrection(pixels) {
     const data = pixels.data;
