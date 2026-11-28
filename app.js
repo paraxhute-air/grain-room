@@ -336,23 +336,30 @@
     return dbRequest('readwrite', (store) => store.put(getPersistedImageData(imgData)));
   }
 
-  function schedulePersistCurrentImage() {
+  // 저장할 사진은 예약할 때 모아 두고 한꺼번에 저장한다.
+  // 타이머를 다시 걸어도 앞서 예약한 사진이 빠지지 않고, 그사이 다른 사진으로 바꿔도 바뀐 사진이 저장된다.
+  const pendingPersistImages = new Set();
+
+  function schedulePersist(targetImages) {
+    targetImages.forEach((img) => pendingPersistImages.add(img));
     clearTimeout(persistTimer);
     persistTimer = setTimeout(() => {
-      if (currentIndex === -1) return;
-      persistImage(images[currentIndex]).catch((error) => {
+      // 그사이 지운 사진은 다시 저장하지 않는다
+      const targets = [...pendingPersistImages].filter((img) => images.includes(img));
+      pendingPersistImages.clear();
+      Promise.all(targets.map(persistImage)).catch((error) => {
         console.warn('작업 내용을 로컬에 저장하지 못했습니다.', error);
       });
     }, 400);
   }
 
+  function schedulePersistCurrentImage() {
+    if (currentIndex === -1) return;
+    schedulePersist([images[currentIndex]]);
+  }
+
   function schedulePersistAllImages() {
-    clearTimeout(persistTimer);
-    persistTimer = setTimeout(() => {
-      Promise.all(images.map(persistImage)).catch((error) => {
-        console.warn('작업 내용을 로컬에 저장하지 못했습니다.', error);
-      });
-    }, 400);
+    schedulePersist(images);
   }
 
   function deletePersistedImage(id) {
