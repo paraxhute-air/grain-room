@@ -3401,7 +3401,9 @@
 
     // 7. Grain
     if (gIntensity > 0) {
-      applyGrain(dst, w, h, gIntensity, gSize, currentBlendMode, gColor, gDist);
+      // 내보낼 때는 그 사진에 저장된 블렌드 모드를 쓴다 (일괄 내보내기에서 다른 사진의 모드가 섞이지 않게)
+      const grainBlendMode = isExport ? (s.blendMode || 'overlay') : currentBlendMode;
+      applyGrain(dst, w, h, gIntensity, gSize, grainBlendMode, gColor, gDist);
     }
 
     // Drawing to Context
