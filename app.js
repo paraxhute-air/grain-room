@@ -62,6 +62,7 @@
   const splitToneStyleGroup = document.getElementById('splitToneStyle');
   const purpleShadow = document.getElementById('purpleShadow');
   const pinkViolet = document.getElementById('pinkViolet');
+  const vivid = document.getElementById('vivid');
   const blendModeGroup = document.getElementById('blendMode');
   const grainPresetGroup = document.getElementById('grainPresets');
 
@@ -125,6 +126,7 @@
     splitTone: document.getElementById('splitToneVal'),
     purpleShadow: document.getElementById('purpleShadowVal'),
     pinkViolet: document.getElementById('pinkVioletVal'),
+    vivid: document.getElementById('vividVal'),
     greenTone: document.getElementById('greenToneVal'),
     colorDensity: document.getElementById('colorDensityVal'),
     filmSoftness: document.getElementById('filmSoftnessVal'),
@@ -301,7 +303,7 @@
     brightness: 0, contrast: 0, saturation: 0, temperature: 0,
     brilliance: 0, vibrance: 0,
     sepia: 0, vignette: 0, fade: 0,
-    highlightRolloff: 0, splitTone: 0, splitToneStyle: 'teal-orange', purpleShadow: 0, pinkViolet: 0, greenTone: 0, colorDensity: 0,
+    highlightRolloff: 0, splitTone: 0, splitToneStyle: 'teal-orange', purpleShadow: 0, pinkViolet: 0, greenTone: 0, colorDensity: 0, vivid: 0,
     filmSoftness: 0, bloom: 0, halation: 0,
     cyan: 0, magenta: 0, yellow: 0, key: 0,
     ...DEFAULT_TONE,
@@ -1047,6 +1049,7 @@
       splitTone: parseInt(splitTone.value),
       purpleShadow: parseInt(purpleShadow.value),
       pinkViolet: parseInt(pinkViolet.value),
+      vivid: parseInt(vivid.value),
       greenTone: parseInt(greenTone.value),
       colorDensity: parseInt(colorDensity.value),
       filmSoftness: parseInt(filmSoftness.value),
@@ -1088,6 +1091,7 @@
     splitTone.value = s.splitTone || 0;
     purpleShadow.value = s.purpleShadow || 0;
     pinkViolet.value = s.pinkViolet || 0;
+    vivid.value = s.vivid || 0;
     greenTone.value = s.greenTone || 0;
     colorDensity.value = s.colorDensity || 0;
     filmSoftness.value = s.filmSoftness || 0;
@@ -1120,7 +1124,7 @@
   // ===== Controls Event Listeners =====
   const sliders = [
     grainIntensity, grainSize, grainColor, grainDistribution, brightness, contrast, saturation, temperature,
-    brilliance, vibrance, highlightRolloff, splitTone, purpleShadow, pinkViolet, greenTone, colorDensity, filmSoftness, bloom, halation, 
+    brilliance, vibrance, highlightRolloff, splitTone, purpleShadow, pinkViolet, greenTone, colorDensity, vivid, filmSoftness, bloom, halation, 
     sepia, vignette, fade, cyan, magenta, yellow, key
   ];
 
@@ -1241,6 +1245,7 @@
       splitTone: Number(splitTone.value),
       purpleShadow: Number(purpleShadow.value),
       pinkViolet: Number(pinkViolet.value),
+      vivid: Number(vivid.value),
       greenTone: Number(greenTone.value),
       colorDensity: Number(colorDensity.value),
       filmSoftness: Number(filmSoftness.value),
@@ -3072,6 +3077,7 @@
       splitToneStyle: splitToneStyle || 'teal-orange',
       purple: num('purpleShadow'),
       pink: num('pinkViolet'),
+      vivid: num('vivid'),
       greenTone: num('greenTone'),
       density: num('colorDensity'),
       softness: num('filmSoftness'),
@@ -3101,6 +3107,19 @@
     }
     rolloffTableCache = { amount, tables: { curve, desat } };
     return rolloffTableCache.tables;
+  }
+
+  // 비비드 S자 대비: 밝기별로 더할 양. 중간(50%)에서 기울기 1 + 0.2×세기, 0과 255는 그대로.
+  let vividTableCache = { amount: -1, table: null };
+  function getVividTable(amount) {
+    if (vividTableCache.amount === amount) return vividTableCache.table;
+    const table = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const l = i / 255;
+      table[i] = 0.2 * amount * (l - 0.5) * 4 * l * (1 - l) * 255;
+    }
+    vividTableCache = { amount, table };
+    return table;
   }
 
   // 보라빛·핑크 보라 밝기별 RGB 표 (밝기 0~255 × RGB). 값 100일 때 더하는 양:
@@ -3434,7 +3453,9 @@
 
     // 필름 색 준비
     const filmColorActive = fx.rolloff > 0 || fx.splitTone > 0 || fx.greenTone !== 0 || fx.density > 0
-      || fx.purple > 0 || fx.pink > 0;
+      || fx.purple > 0 || fx.pink > 0 || fx.vivid > 0;
+    const vividTable = fx.vivid > 0 ? getVividTable(fx.vivid) : null;
+    const fxVivid = fx.vivid;
     const purpleTable = fx.purple > 0 || fx.pink > 0 ? getPurpleTable(fx.purple, fx.pink) : null;
     const rolloffTable = fx.rolloff > 0 ? getRolloffTable(fx.rolloff) : null;
     const splitColors = SPLIT_TONE_STYLES[fx.splitToneStyle] || SPLIT_TONE_STYLES['teal-orange'];
@@ -3589,6 +3610,37 @@
               r = (r + (nr - r) * wgt) * tone;
               g = (g + (ng - g) * wgt) * tone;
               b = (b + (nb - b) * wgt) * tone;
+            }
+          }
+        }
+        // 비비드: 중간 톤 S자 대비 + 빨강·초록만 진하고 짙게 (피부색은 빨강 범위 밖이라 거의 그대로)
+        if (vividTable) {
+          let li = (0.2126 * r + 0.7152 * g + 0.0722 * b) | 0;
+          if (li < 0) li = 0; else if (li > 255) li = 255;
+          const add = vividTable[li];
+          r += add; g += add; b += add;
+          const max = r > g ? (r > b ? r : b) : (g > b ? g : b);
+          const min = r < g ? (r < b ? r : b) : (g < b ? g : b);
+          const d = max - min;
+          if (d > 3) {
+            let hue;
+            if (max === r) { hue = 60 * ((g - b) / d); if (hue < 0) hue += 360; }
+            else if (max === g) hue = 60 * ((b - r) / d) + 120;
+            else hue = 60 * ((r - g) / d) + 240;
+            // 빨강: 355° 중심 ±28° (0° 넘어가는 부분 포함) / 초록: 115° 중심 ±50°
+            const redDist = Math.min(Math.abs(hue - 355), 360 - Math.abs(hue - 355));
+            let wr = Math.max(0, 1 - redDist / 28); wr = wr * wr * (3 - 2 * wr);
+            let wg = Math.max(0, 1 - Math.abs(hue - 115) / 50); wg = wg * wg * (3 - 2 * wg);
+            const chromaW = d < 25 ? d / 25 : 1;
+            wr *= chromaW; wg *= chromaW;
+            const w = wr > wg ? wr : wg;
+            if (w > 0) {
+              const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+              const k = 1 + 0.35 * fxVivid * w;
+              const deepen = 1 - fxVivid * (0.08 * wr + 0.06 * wg);
+              r = (gray + k * (r - gray)) * deepen;
+              g = (gray + k * (g - gray)) * deepen;
+              b = (gray + k * (b - gray)) * deepen;
             }
           }
         }
