@@ -228,6 +228,20 @@
               </label>
               <input type="range" id="grainSize" min="1" max="5" value="2" step="1" class="slider">
             </div>
+            <div class="control-group" title="0이면 흑백 점, 올릴수록 컬러 필름처럼 색 얼룩이 섞입니다">
+              <label>
+                <span class="label-text">색</span>
+                <span class="label-value" id="grainColorVal">0</span>
+              </label>
+              <input type="range" id="grainColor" min="0" max="100" value="0" class="slider">
+            </div>
+            <div class="control-group" title="0이면 고르게, 올릴수록 그림자·중간 밝기에 몰리고 밝은 곳에는 덜 보입니다">
+              <label>
+                <span class="label-text">분포</span>
+                <span class="label-value" id="grainDistributionVal">0</span>
+              </label>
+              <input type="range" id="grainDistribution" min="0" max="100" value="0" class="slider">
+            </div>
             <div class="control-group">
               <label class="label-text">블렌드 모드</label>
               <div class="btn-group" id="blendMode">

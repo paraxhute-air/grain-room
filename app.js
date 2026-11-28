@@ -47,6 +47,8 @@
   // Grain controls
   const grainIntensity = document.getElementById('grainIntensity');
   const grainSize = document.getElementById('grainSize');
+  const grainColor = document.getElementById('grainColor');
+  const grainDistribution = document.getElementById('grainDistribution');
   const blendModeGroup = document.getElementById('blendMode');
 
   // Filter controls
@@ -99,6 +101,8 @@
   const valueDisplays = {
     grainIntensity: document.getElementById('grainIntensityVal'),
     grainSize: document.getElementById('grainSizeVal'),
+    grainColor: document.getElementById('grainColorVal'),
+    grainDistribution: document.getElementById('grainDistributionVal'),
     brightness: document.getElementById('brightnessVal'),
     contrast: document.getElementById('contrastVal'),
     saturation: document.getElementById('saturationVal'),
@@ -265,7 +269,7 @@
   const DEFAULT_NOTE_TEXT = 'Grain Room.';
 
   const DEFAULT_SETTINGS = {
-    grainIntensity: 30, grainSize: 2, blendMode: 'overlay',
+    grainIntensity: 30, grainSize: 2, grainColor: 0, grainDistribution: 0, blendMode: 'overlay',
     brightness: 0, contrast: 0, saturation: 0, temperature: 0,
     sepia: 0, vignette: 0, fade: 0,
     cyan: 0, magenta: 0, yellow: 0, key: 0,
@@ -958,6 +962,8 @@
       ...images[currentIndex].settings, // Preserve existing settings
       grainIntensity: parseInt(grainIntensity.value),
       grainSize: parseInt(grainSize.value),
+      grainColor: parseInt(grainColor.value),
+      grainDistribution: parseInt(grainDistribution.value),
       blendMode: currentBlendMode,
       brightness: parseInt(brightness.value),
       contrast: parseInt(contrast.value),
@@ -986,6 +992,8 @@
   function loadSettingsIntoUI(s, { syncPreset = true } = {}) {
     grainIntensity.value = s.grainIntensity;
     grainSize.value = s.grainSize;
+    grainColor.value = s.grainColor || 0;
+    grainDistribution.value = s.grainDistribution || 0;
     brightness.value = s.brightness;
     contrast.value = s.contrast;
     saturation.value = s.saturation;
@@ -1014,7 +1022,7 @@
 
   // ===== Controls Event Listeners =====
   const sliders = [
-    grainIntensity, grainSize, brightness, contrast, saturation, temperature, 
+    grainIntensity, grainSize, grainColor, grainDistribution, brightness, contrast, saturation, temperature, 
     sepia, vignette, fade, cyan, magenta, yellow, key
   ];
 
@@ -1118,6 +1126,8 @@
     return {
       grainIntensity: Number(grainIntensity.value),
       grainSize: Number(grainSize.value),
+      grainColor: Number(grainColor.value),
+      grainDistribution: Number(grainDistribution.value),
       blendMode: currentBlendMode,
       brightness: Number(brightness.value),
       contrast: Number(contrast.value),
@@ -2815,7 +2825,7 @@
     const s = imgData.settings || DEFAULT_SETTINGS;
 
     // If exporting, use stored settings strictly. If live editing, use DOM values (which reflect current slider state).
-    let bri, con, sat, temp, sep, fad, gIntensity, gSize, vigAmount, adjC, adjM, adjY, adjK;
+    let bri, con, sat, temp, sep, fad, gIntensity, gSize, gColor, gDist, vigAmount, adjC, adjM, adjY, adjK;
 
     if (isExport) {
         bri = parseInt(s.brightness); 
@@ -2826,6 +2836,8 @@
         fad = parseInt(s.fade) / 100;
         gIntensity = parseInt(s.grainIntensity) / 100;
         gSize = parseInt(s.grainSize);
+        gColor = (parseInt(s.grainColor) || 0) / 100;
+        gDist = (parseInt(s.grainDistribution) || 0) / 100;
         vigAmount = parseInt(s.vignette);
         adjC = parseInt(s.cyan) / 100;
         adjM = parseInt(s.magenta) / 100;
@@ -2840,6 +2852,8 @@
         fad = parseInt(fade.value) / 100;
         gIntensity = parseInt(grainIntensity.value) / 100;
         gSize = parseInt(grainSize.value);
+        gColor = parseInt(grainColor.value) / 100;
+        gDist = parseInt(grainDistribution.value) / 100;
         vigAmount = parseInt(vignette.value);
         adjC = parseInt(cyan.value) / 100;
         adjM = parseInt(magenta.value) / 100;
@@ -2948,7 +2962,7 @@
 
     // 7. Grain
     if (gIntensity > 0) {
-      applyGrain(dst, w, h, gIntensity, gSize, currentBlendMode);
+      applyGrain(dst, w, h, gIntensity, gSize, currentBlendMode, gColor, gDist);
     }
 
     // Drawing to Context
@@ -3275,21 +3289,47 @@
   }
 
   // ===== Grain Effect =====
-  function applyGrain(pixels, w, h, intensity, grainSizeVal, blendMode) {
+  // colorAmount(0~1): 0이면 흑백 점, 1이면 채널마다 따로 흔들리는 컬러 그레인.
+  // distribution(0~1): 0이면 고르게, 1이면 밝은 부분일수록 그레인을 덜 넣는다(실제 필름처럼).
+  function applyGrain(pixels, w, h, intensity, grainSizeVal, blendMode, colorAmount = 0, distribution = 0) {
     const len = pixels.length;
+    // 색: 밝기 그레인은 그대로 두고, 세 채널 평균이 0인 색 얼룩만 더한다.
+    // (채널별 노이즈를 섞어 버리면 서로 상쇄돼 그레인 자체가 약해 보인다)
+    // 1.22 ≈ 1/√(2/3): 평균을 뺀 만큼 줄어든 세기를 되돌려 100일 때 밝기 그레인과 같은 크기가 되게 한다.
+    const chromaScale = 255 * intensity * colorAmount * 1.22;
+    const channelNoise = [0, 0, 0];
 
     for (let y = 0; y < h; y += grainSizeVal) {
       for (let x = 0; x < w; x += grainSizeVal) {
         // Generate a single noise value for this grain block
         const noise = (Math.random() - 0.5) * 255 * intensity;
+        if (colorAmount > 0) {
+          const r0 = Math.random(), r1 = Math.random(), r2 = Math.random();
+          const mean = (r0 + r1 + r2) / 3;
+          channelNoise[0] = noise + (r0 - mean) * chromaScale;
+          channelNoise[1] = noise + (r1 - mean) * chromaScale;
+          channelNoise[2] = noise + (r2 - mean) * chromaScale;
+        } else {
+          channelNoise[0] = channelNoise[1] = channelNoise[2] = noise;
+        }
 
         // Apply to all pixels in this grain block
         for (let dy = 0; dy < grainSizeVal && (y + dy) < h; dy++) {
           for (let dx = 0; dx < grainSizeVal && (x + dx) < w; dx++) {
             const idx = ((y + dy) * w + (x + dx)) * 4;
 
+            // 분포: 그레인을 넣기 전 밝기로 이 픽셀에 그레인을 얼마나 남길지 정한다.
+            // 노이즈 크기가 아니라 결과 비율에 걸어야 멀티플라이처럼 노이즈 0에서도 바뀌는 모드에서 맞게 동작한다.
+            let weight = 1;
+            if (distribution > 0) {
+              const lum = (0.2126 * pixels[idx] + 0.7152 * pixels[idx + 1] + 0.0722 * pixels[idx + 2]) / 255;
+              const t = Math.min(1, Math.max(0, (lum - 0.5) / 0.45));
+              weight = 1 - distribution * 0.85 * t * t * (3 - 2 * t); // 가장 밝은 곳도 15%는 남긴다
+            }
+
             for (let c = 0; c < 3; c++) {
               const original = pixels[idx + c];
+              const noise = channelNoise[c];
               let result;
 
               switch (blendMode) {
@@ -3321,6 +3361,7 @@
                   result = original + noise;
               }
 
+              if (weight !== 1) result = original + (result - original) * weight;
               pixels[idx + c] = Math.min(255, Math.max(0, result));
             }
           }
