@@ -991,6 +991,7 @@
     if (syncPreset) {
       restorePresetState(s);
     }
+    updateAutoCorrectButton();
   }
 
   // ===== Controls Event Listeners =====
@@ -1065,6 +1066,7 @@
   sliders.forEach((slider) => {
     slider.addEventListener('input', () => {
       if (activePresetId) clearPresetState();
+      if (slider === brightness || slider === contrast || slider === temperature) clearAutoCorrectState();
       updateValueDisplay(slider);
       saveCurrentSettings(); // Save live
       scheduleApply();
@@ -1180,6 +1182,7 @@
       if (currentIndex === -1) return;
       if (!activePresetId && !hasTone(currentTone)) return;
       saveSnapshot('light');
+      clearAutoCorrectState();
       if (activePresetId && presetBaseSettings) {
         loadSettingsIntoUI({ ...DEFAULT_TONE, ...presetBaseSettings }, { syncPreset: false });
       } else {
@@ -1195,6 +1198,7 @@
     if (!preset) return;
 
     saveSnapshot('light'); // Preset change is light
+    clearAutoCorrectState();
     // 되돌아갈 기준(=프리셋 적용 전 상태)은 프리셋이 없을 때만 새로 잡는다.
     // 프리셋 A → B로 바꿀 때 지금 화면(A가 적용된 상태)을 기준으로 잡으면,
     // "없음"이나 강도 0%가 원본이 아닌 A로 돌아가 버린다.
@@ -1270,7 +1274,7 @@
     const offset = ((targetLo + targetHi) / 2 - 128) / factor + 128 - (lo + hi) / 2;
     const brightnessValue = clampValue(offset / 2.55);
 
-    // 색온도: 보정 뒤 빨강 평균과 파랑 평균이 같아지는 쪽으로 절반만
+    // 색온도: 보정 뒤 빨강 평균과 파랑 평균이 같아지는 쪽으로 세기만큼만
     let temperatureValue = 0;
     if (toneSamples > 0) {
       const diff = factor * (sumR - sumB) / toneSamples;
@@ -1280,25 +1284,71 @@
     return { brightness: brightnessValue, contrast: contrastValue, temperature: temperatureValue };
   }
 
+  const autoCorrectTargets = { brightness, contrast, temperature };
+
+  function setAutoCorrectSliders(values) {
+    Object.keys(autoCorrectTargets).forEach((id) => {
+      autoCorrectTargets[id].value = String(values[id]);
+      updateValueDisplay(autoCorrectTargets[id]);
+      autoCorrectTargets[id].dispatchEvent(new Event('sliderstepperchange'));
+    });
+  }
+
+  // 지금 사진에 자동 보정 직전 상태가 남아 있으면 버튼을 "취소"로 보여 준다
+  function updateAutoCorrectButton() {
+    const applied = currentIndex !== -1 && Boolean(images[currentIndex].settings?.autoCorrectBase);
+    btnAutoCorrect.classList.toggle('is-applied', applied);
+    btnAutoCorrect.setAttribute('aria-pressed', String(applied));
+    btnAutoCorrect.querySelector('.auto-correct-label').textContent = applied ? '자동 보정 취소' : '자동 보정';
+    btnAutoCorrect.title = applied
+      ? '자동 보정 전 상태로 되돌리기'
+      : '사진에 맞춰 밝기·대비·색온도 자동 보정';
+  }
+
+  // 밝기·대비·색온도를 손으로 바꾸거나 프리셋을 고르면 "취소"할 기준이 사라진다
+  function clearAutoCorrectState() {
+    if (currentIndex === -1 || !images[currentIndex].settings?.autoCorrectBase) return;
+    delete images[currentIndex].settings.autoCorrectBase;
+    updateAutoCorrectButton();
+  }
+
   btnAutoCorrect.addEventListener('click', () => {
     if (currentIndex === -1) return;
-    const next = computeAutoCorrection(images[currentIndex].originalPixels);
-    const targets = { brightness, contrast, temperature };
-    // 항상 원본에서 다시 계산해 덮어쓰므로, 같은 값이면 더 할 일이 없다
-    if (Object.keys(targets).every((id) => Number(targets[id].value) === next[id])) {
+    const imgData = images[currentIndex];
+
+    // 취소: 보정 직전의 밝기·대비·색온도와 프리셋 상태로 되돌린다
+    const base = imgData.settings.autoCorrectBase;
+    if (base) {
+      saveSnapshot('light');
+      delete imgData.settings.autoCorrectBase;
+      setAutoCorrectSliders(base);
+      restorePresetState(base);
+      saveCurrentSettings();
+      updateAutoCorrectButton();
+      scheduleApply();
+      return;
+    }
+
+    const next = computeAutoCorrection(imgData.originalPixels);
+    if (Object.keys(autoCorrectTargets).every((id) => Number(autoCorrectTargets[id].value) === next[id])) {
       showToast('더 보정할 부분이 없습니다.');
       return;
     }
 
     saveSnapshot('light');
-    Object.keys(targets).forEach((id) => {
-      targets[id].value = String(next[id]);
-      updateValueDisplay(targets[id]);
-      targets[id].dispatchEvent(new Event('sliderstepperchange'));
-    });
+    imgData.settings.autoCorrectBase = {
+      brightness: Number(brightness.value),
+      contrast: Number(contrast.value),
+      temperature: Number(temperature.value),
+      presetId: activePresetId,
+      presetStrength: activePresetId ? Number(presetStrength.value) : null,
+      presetBaseSettings: activePresetId ? { ...presetBaseSettings } : null
+    };
+    setAutoCorrectSliders(next);
     // 슬라이더를 손으로 만질 때처럼 프리셋 선택은 풀고 필름 톤은 남긴다
     if (activePresetId) clearPresetState();
     saveCurrentSettings();
+    updateAutoCorrectButton();
     scheduleApply();
   });
 
@@ -2347,7 +2397,10 @@
     if (currentIndex === -1) return;
     const currentSettings = { ...images[currentIndex].settings };
     images.forEach(img => {
+      if (img === images[currentIndex]) return; // 지금 사진은 그대로 (자동 보정 취소 상태 유지)
       img.settings = JSON.parse(JSON.stringify(currentSettings));
+      // 자동 보정 직전 값은 이 사진 기준이라 다른 사진에는 복사하지 않는다
+      delete img.settings.autoCorrectBase;
       // Also apply note settings globally if it was requested (via Apply All button)
       if (images[currentIndex].textOverlay) {
         img.textOverlay = JSON.parse(JSON.stringify(images[currentIndex].textOverlay));
