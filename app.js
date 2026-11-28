@@ -1058,7 +1058,8 @@
 
   // 프리셋 강도도 같은 화살표(10단위 이동)를 쓰지만, 위 sliders 목록에는 넣지 않는다
   // (sliders의 input 이벤트는 프리셋 선택을 해제하기 때문).
-  setupSliderSteppers([...sliders, presetStrength]);
+  // 저장 창의 JPG 품질 슬라이더도 같은 화살표로 10단위 이동한다.
+  setupSliderSteppers([...sliders, presetStrength, downloadQuality]);
 
   sliders.forEach((slider) => {
     slider.addEventListener('input', () => {
