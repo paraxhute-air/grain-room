@@ -724,9 +724,26 @@ body.light-mode .theme-toggle .sun { display: block; }
 }
 
 .control-section.collapsed .control-group,
+.control-section.collapsed .control-subtitle,
 .control-section.collapsed .presets-grid,
 .control-section.collapsed .preset-strength {
   display: none;
+}
+
+/* 효과 섹션 안의 작은 묶음 제목 (필름 색, 빛과 질감) */
+.control-subtitle {
+  margin: 18px 0 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+/* 스플릿 톤: 색 조합 버튼 아래에 세기 슬라이더 */
+.split-tone-styles {
+  margin-bottom: 10px;
 }
 
 /* ===== Toggle Switch ===== */

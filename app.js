@@ -51,6 +51,15 @@
   const grainDistribution = document.getElementById('grainDistribution');
   const brilliance = document.getElementById('brilliance');
   const vibrance = document.getElementById('vibrance');
+  // 효과 섹션: 필름 색 · 빛과 질감
+  const highlightRolloff = document.getElementById('highlightRolloff');
+  const splitTone = document.getElementById('splitTone');
+  const greenTone = document.getElementById('greenTone');
+  const colorDensity = document.getElementById('colorDensity');
+  const filmSoftness = document.getElementById('filmSoftness');
+  const bloom = document.getElementById('bloom');
+  const halation = document.getElementById('halation');
+  const splitToneStyleGroup = document.getElementById('splitToneStyle');
   const blendModeGroup = document.getElementById('blendMode');
 
   // Filter controls
@@ -109,6 +118,13 @@
     contrast: document.getElementById('contrastVal'),
     brilliance: document.getElementById('brillianceVal'),
     vibrance: document.getElementById('vibranceVal'),
+    highlightRolloff: document.getElementById('highlightRolloffVal'),
+    splitTone: document.getElementById('splitToneVal'),
+    greenTone: document.getElementById('greenToneVal'),
+    colorDensity: document.getElementById('colorDensityVal'),
+    filmSoftness: document.getElementById('filmSoftnessVal'),
+    bloom: document.getElementById('bloomVal'),
+    halation: document.getElementById('halationVal'),
     saturation: document.getElementById('saturationVal'),
     temperature: document.getElementById('temperatureVal'),
     sepia: document.getElementById('sepiaVal'),
@@ -124,6 +140,7 @@
   let images = []; // Array of { id, originalImage, originalPixels, settings, ... }
   let currentIndex = -1;
   let currentBlendMode = 'overlay';
+  let currentSplitToneStyle = 'teal-orange';
   let activePresetId = null;
   let presetBaseSettings = null;
   let currentTone = null; // tone values of the image being edited (set once DEFAULT_TONE exists)
@@ -277,6 +294,8 @@
     brightness: 0, contrast: 0, saturation: 0, temperature: 0,
     brilliance: 0, vibrance: 0,
     sepia: 0, vignette: 0, fade: 0,
+    highlightRolloff: 0, splitTone: 0, splitToneStyle: 'teal-orange', greenTone: 0, colorDensity: 0,
+    filmSoftness: 0, bloom: 0, halation: 0,
     cyan: 0, magenta: 0, yellow: 0, key: 0,
     ...DEFAULT_TONE,
     frame: 'white',
@@ -979,6 +998,14 @@
       sepia: parseInt(sepia.value),
       vignette: parseInt(vignette.value),
       fade: parseInt(fade.value),
+      highlightRolloff: parseInt(highlightRolloff.value),
+      splitTone: parseInt(splitTone.value),
+      greenTone: parseInt(greenTone.value),
+      colorDensity: parseInt(colorDensity.value),
+      filmSoftness: parseInt(filmSoftness.value),
+      bloom: parseInt(bloom.value),
+      halation: parseInt(halation.value),
+      splitToneStyle: currentSplitToneStyle,
       cyan: parseInt(cyan.value),
       magenta: parseInt(magenta.value),
       yellow: parseInt(yellow.value),
@@ -1010,6 +1037,17 @@
     sepia.value = s.sepia;
     vignette.value = s.vignette;
     fade.value = s.fade;
+    highlightRolloff.value = s.highlightRolloff || 0;
+    splitTone.value = s.splitTone || 0;
+    greenTone.value = s.greenTone || 0;
+    colorDensity.value = s.colorDensity || 0;
+    filmSoftness.value = s.filmSoftness || 0;
+    bloom.value = s.bloom || 0;
+    halation.value = s.halation || 0;
+    currentSplitToneStyle = s.splitToneStyle || 'teal-orange';
+    splitToneStyleGroup.querySelectorAll('.btn-option').forEach((b) => {
+      b.classList.toggle('active', b.dataset.value === currentSplitToneStyle);
+    });
     cyan.value = s.cyan || 0;
     magenta.value = s.magenta || 0;
     yellow.value = s.yellow || 0;
@@ -1032,7 +1070,7 @@
   // ===== Controls Event Listeners =====
   const sliders = [
     grainIntensity, grainSize, grainColor, grainDistribution, brightness, contrast, saturation, temperature,
-    brilliance, vibrance, 
+    brilliance, vibrance, highlightRolloff, splitTone, greenTone, colorDensity, filmSoftness, bloom, halation, 
     sepia, vignette, fade, cyan, magenta, yellow, key
   ];
 
@@ -1148,6 +1186,14 @@
       sepia: Number(sepia.value),
       vignette: Number(vignette.value),
       fade: Number(fade.value),
+      highlightRolloff: Number(highlightRolloff.value),
+      splitTone: Number(splitTone.value),
+      greenTone: Number(greenTone.value),
+      colorDensity: Number(colorDensity.value),
+      filmSoftness: Number(filmSoftness.value),
+      bloom: Number(bloom.value),
+      halation: Number(halation.value),
+      splitToneStyle: currentSplitToneStyle,
       cyan: Number(cyan.value),
       magenta: Number(magenta.value),
       yellow: Number(yellow.value),
@@ -1200,8 +1246,9 @@
     const baseSettings = { ...DEFAULT_TONE, ...presetBaseSettings };
     const mixedSettings = { ...baseSettings };
     Object.keys(baseSettings).forEach((key) => {
-      if (key === 'blendMode') {
-        mixedSettings.blendMode = ratio >= 0.5 ? targetSettings.blendMode : presetBaseSettings.blendMode;
+      // 블렌드 모드·스플릿 톤 색 조합처럼 글자 값은 섞을 수 없어서 강도 50%를 기준으로 고른다
+      if (typeof baseSettings[key] === 'string') {
+        mixedSettings[key] = ratio >= 0.5 ? targetSettings[key] : baseSettings[key];
         return;
       }
       mixedSettings[key] = Math.round(baseSettings[key] + ((targetSettings[key] || 0) - baseSettings[key]) * ratio);
@@ -1220,6 +1267,18 @@
     blendModeGroup.querySelectorAll('.btn-option').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     currentBlendMode = btn.dataset.value;
+    clearPresetState();
+    saveCurrentSettings();
+    scheduleApply();
+  });
+
+  // 스플릿 톤 색 조합
+  splitToneStyleGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-option');
+    if (!btn || btn.dataset.value === currentSplitToneStyle) return;
+    if (currentIndex !== -1) saveSnapshot('light');
+    splitToneStyleGroup.querySelectorAll('.btn-option').forEach((b) => b.classList.toggle('active', b === btn));
+    currentSplitToneStyle = btn.dataset.value;
     clearPresetState();
     saveCurrentSettings();
     scheduleApply();
@@ -2844,6 +2903,226 @@
     return curve;
   }
 
+  // ===== 효과 섹션: 필름 색 · 빛과 질감 =====
+  // 그림자 색 / 밝은 부분 색 (세기 100일 때 더하는 RGB 양)
+  const SPLIT_TONE_STYLES = {
+    'teal-orange': { shadow: [-14, 4, 16], highlight: [18, 6, -14] },
+    'teal-cream': { shadow: [-10, 4, 10], highlight: [12, 9, -4] },
+    'blue-gold': { shadow: [-6, -2, 18], highlight: [16, 10, -14] },
+  };
+
+  function readEffectSettings(get, splitToneStyle) {
+    const num = (id) => (parseInt(get(id)) || 0) / 100;
+    return {
+      rolloff: num('highlightRolloff'),
+      splitTone: num('splitTone'),
+      splitToneStyle: splitToneStyle || 'teal-orange',
+      greenTone: num('greenTone'),
+      density: num('colorDensity'),
+      softness: num('filmSoftness'),
+      bloom: num('bloom'),
+      halation: num('halation'),
+    };
+  }
+
+  // 롤오프: 60%까지는 그대로, 그 위는 기울기가 1에서 0.6으로 줄어드는 어깨 곡선 (세기 100이면 흰색이 235)
+  let rolloffTableCache = { amount: -1, table: null };
+  function getRolloffTable(amount) {
+    if (rolloffTableCache.amount === amount) return rolloffTableCache.table;
+    const table = new Float32Array(256);
+    const c = 0.2 * amount;
+    for (let i = 0; i < 256; i++) {
+      const x = i / 255;
+      if (x <= 0.6) { table[i] = i; continue; }
+      const t = (x - 0.6) / 0.4;
+      table[i] = (0.6 + 0.4 * (t - c * t * t)) * 255;
+    }
+    rolloffTableCache = { amount, table };
+    return table;
+  }
+
+  // 밝기를 유지하며 색상을 돌리는 행렬 (CSS hue-rotate와 같은 식)
+  function getHueRotateMatrix(degrees) {
+    const rad = (degrees * Math.PI) / 180;
+    const a = Math.cos(rad), b = Math.sin(rad);
+    return [
+      0.213 + 0.787 * a - 0.213 * b, 0.715 - 0.715 * a - 0.715 * b, 0.072 - 0.072 * a + 0.928 * b,
+      0.213 - 0.213 * a + 0.143 * b, 0.715 + 0.285 * a + 0.140 * b, 0.072 - 0.072 * a - 0.283 * b,
+      0.213 - 0.213 * a - 0.787 * b, 0.715 - 0.715 * a + 0.715 * b, 0.072 + 0.928 * a + 0.072 * b,
+    ];
+  }
+
+  // 한 채널 평면을 상자 흐림 3번으로 가우스처럼 흐린다 (작은 평면용)
+  function blurPlane(plane, w, h, radius) {
+    if (radius < 1) return plane;
+    const tmp = new Float32Array(plane.length);
+    for (let pass = 0; pass < 3; pass++) {
+      const size = radius * 2 + 1;
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        let sum = 0;
+        for (let x = -radius; x <= radius; x++) sum += plane[row + Math.min(w - 1, Math.max(0, x))];
+        for (let x = 0; x < w; x++) {
+          tmp[row + x] = sum / size;
+          sum += plane[row + Math.min(w - 1, x + radius + 1)] - plane[row + Math.max(0, x - radius)];
+        }
+      }
+      for (let x = 0; x < w; x++) {
+        let sum = 0;
+        for (let y = -radius; y <= radius; y++) sum += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+        for (let y = 0; y < h; y++) {
+          plane[y * w + x] = sum / size;
+          sum += tmp[Math.min(h - 1, y + radius + 1) * w + x] - tmp[Math.max(0, y - radius) * w + x];
+        }
+      }
+    }
+    return plane;
+  }
+
+  // 필름 해상력: 원래 크기에서 작게 흐린 뒤 섞는다 (긴 변 1000px당 반경 1px)
+  function applyFilmSoftness(pixels, w, h, amount) {
+    const radius = Math.max(1, Math.round(Math.max(w, h) / 1000));
+    const mix = 0.8 * amount;
+    const blurred = new Uint8ClampedArray(pixels.length);
+    const size = radius * 2 + 1;
+    // 가로
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      for (let c = 0; c < 3; c++) {
+        let sum = 0;
+        for (let x = -radius; x <= radius; x++) sum += pixels[(row + Math.min(w - 1, Math.max(0, x))) * 4 + c];
+        for (let x = 0; x < w; x++) {
+          blurred[(row + x) * 4 + c] = sum / size;
+          sum += pixels[(row + Math.min(w - 1, x + radius + 1)) * 4 + c] - pixels[(row + Math.max(0, x - radius)) * 4 + c];
+        }
+      }
+    }
+    // 세로 + 섞기: 열마다 합을 들고 위에서 아래로 한 줄씩 내려간다 (메모리를 순서대로 읽어서 빠르다)
+    const rowLen = w * 4;
+    const colSum = new Float32Array(rowLen);
+    for (let y = -radius; y <= radius; y++) {
+      const off = Math.min(h - 1, Math.max(0, y)) * rowLen;
+      for (let i = 0; i < rowLen; i++) colSum[i] += blurred[off + i];
+    }
+    const inv = 1 / size;
+    for (let y = 0; y < h; y++) {
+      const row = y * rowLen;
+      for (let i = 0; i < rowLen; i += 4) {
+        const idx = row + i;
+        pixels[idx] += (colSum[i] * inv - pixels[idx]) * mix;
+        pixels[idx + 1] += (colSum[i + 1] * inv - pixels[idx + 1]) * mix;
+        pixels[idx + 2] += (colSum[i + 2] * inv - pixels[idx + 2]) * mix;
+      }
+      const addOff = Math.min(h - 1, y + radius + 1) * rowLen;
+      const subOff = Math.max(0, y - radius) * rowLen;
+      for (let i = 0; i < rowLen; i++) colSum[i] += blurred[addOff + i] - blurred[subOff + i];
+    }
+  }
+
+  // 블룸·할레이션에 쓰는 밝기별 비율표 (픽셀마다 함수를 부르지 않도록)
+  let glowMaskTables = null;
+  function getGlowMaskTables() {
+    if (glowMaskTables) return glowMaskTables;
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const bloomMask = new Float32Array(256), haloMask = new Float32Array(256), selfMask = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const l = i / 255;
+      bloomMask[i] = smooth(0.6, 1.0, l);   // 블룸: 밝은 곳(60% 이상)
+      haloMask[i] = smooth(0.75, 0.95, l);  // 할레이션 광원: 아주 밝은 곳
+      selfMask[i] = smooth(0.55, 0.9, l);   // 할레이션을 빼 줄 밝은 픽셀
+    }
+    glowMaskTables = { bloomMask, haloMask, selfMask };
+    return glowMaskTables;
+  }
+
+  // 블룸·할레이션: 긴 변 약 512px로 줄인 지도에서 번짐을 계산하고, 원래 크기로 늘려 섞는다.
+  // 반경은 사진 대각선 비율이라 미리보기와 내보내기 결과가 같다.
+  function applyGlow(pixels, w, h, bloomAmount, halationAmount) {
+    const f = Math.max(1, Math.ceil(Math.max(w, h) / 512));
+    const sw = Math.ceil(w / f), sh = Math.ceil(h / f);
+    const n = sw * sh;
+    const { bloomMask, haloMask, selfMask } = getGlowMaskTables();
+    const count = new Float32Array(n);
+    const colIndex = new Int32Array(w);
+    for (let x = 0; x < w; x++) colIndex[x] = (x / f) | 0;
+    const bloomR = bloomAmount > 0 ? new Float32Array(n) : null;
+    const bloomG = bloomAmount > 0 ? new Float32Array(n) : null;
+    const bloomB = bloomAmount > 0 ? new Float32Array(n) : null;
+    const halo = halationAmount > 0 ? new Float32Array(n) : null;
+
+    // 줄이기: 칸마다 평균
+    for (let y = 0; y < h; y++) {
+      const rowBase = ((y / f) | 0) * sw;
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const si = rowBase + colIndex[x];
+        const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+        const li = (0.2126 * r + 0.7152 * g + 0.0722 * b) | 0;
+        count[si]++;
+        if (bloomR) {
+          const m = bloomMask[li];
+          if (m > 0) { bloomR[si] += r * m; bloomG[si] += g * m; bloomB[si] += b * m; }
+        }
+        if (halo) halo[si] += haloMask[li];
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const c = count[i] || 1;
+      if (bloomR) { bloomR[i] /= c; bloomG[i] /= c; bloomB[i] /= c; }
+      if (halo) halo[i] /= c;
+    }
+
+    const diag = Math.hypot(sw, sh);
+    if (bloomR) {
+      const radius = Math.max(1, Math.round(diag * 0.012)); // 상자 3번 ≈ 대각선 2% 정도로 퍼진다
+      blurPlane(bloomR, sw, sh, radius); blurPlane(bloomG, sw, sh, radius); blurPlane(bloomB, sw, sh, radius);
+    }
+    if (halo) blurPlane(halo, sw, sh, Math.max(1, Math.round(diag * 0.005)));
+
+    // 늘려서 섞기 (이중선형)
+    const bloomMix = 0.75 * bloomAmount;
+    const haloMix = 1.1 * halationAmount * 255;
+    // 가로 위치별 칸 번호와 가중치는 모든 줄에서 같으므로 한 번만 계산
+    const ix0 = new Int32Array(w), ix1 = new Int32Array(w), itx = new Float32Array(w);
+    for (let x = 0; x < w; x++) {
+      const fxp = Math.min(sw - 1, Math.max(0, (x + 0.5) / f - 0.5));
+      ix0[x] = fxp | 0; ix1[x] = Math.min(sw - 1, ix0[x] + 1); itx[x] = fxp - ix0[x];
+    }
+    for (let y = 0; y < h; y++) {
+      const fy = Math.min(sh - 1, Math.max(0, (y + 0.5) / f - 0.5));
+      const y0 = fy | 0, y1 = Math.min(sh - 1, y0 + 1), ty = fy - y0;
+      const row0 = y0 * sw, row1 = y1 * sw;
+      for (let x = 0; x < w; x++) {
+        const tx = itx[x];
+        const a = row0 + ix0[x], b = row0 + ix1[x], c = row1 + ix0[x], d = row1 + ix1[x];
+        const wa = (1 - tx) * (1 - ty), wb = tx * (1 - ty), wc = (1 - tx) * ty, wd = tx * ty;
+        const i = (y * w + x) * 4;
+        let r = pixels[i], g = pixels[i + 1], bl = pixels[i + 2];
+        if (bloomR) {
+          // 스크린 섞기: 밝게만 하고 하얗게 날아가지는 않는다
+          const gr = (bloomR[a] * wa + bloomR[b] * wb + bloomR[c] * wc + bloomR[d] * wd) * bloomMix;
+          const gg = (bloomG[a] * wa + bloomG[b] * wb + bloomG[c] * wc + bloomG[d] * wd) * bloomMix;
+          const gb = (bloomB[a] * wa + bloomB[b] * wb + bloomB[c] * wc + bloomB[d] * wd) * bloomMix;
+          r = 255 - (255 - r) * (255 - gr) / 255;
+          g = 255 - (255 - g) * (255 - gg) / 255;
+          bl = 255 - (255 - bl) * (255 - gb) / 255;
+        }
+        if (halo) {
+          // 붉은 주황 번짐을 더한다. 실제 필름처럼 빛 "바깥"에만 생기도록,
+          // 이 픽셀 자체가 아주 밝은 곳이면 빼 준다 (안 그러면 밝은 하늘이 분홍색이 된다)
+          let li = (0.2126 * r + 0.7152 * g + 0.0722 * bl) | 0;
+          if (li > 255) li = 255;
+          const self = selfMask[li];
+          const hv = (halo[a] * wa + halo[b] * wb + halo[c] * wc + halo[d] * wd) * haloMix * (1 - self);
+          r += hv * 0.55;
+          g += hv * 0.16;
+          bl += hv * 0.04;
+        }
+        pixels[i] = r; pixels[i + 1] = g; pixels[i + 2] = bl;
+      }
+    }
+  }
+
   // 휘도 곡선: 그림자 봉우리(밝기 25%)는 올리고 하이라이트 봉우리(75%)는 누른다.
   // 0과 255 끝점은 0이라 검정·흰색은 그대로이고, 중간 밝기는 거의 그대로다.
   let brillianceTableCache = { amount: -1, table: null };
@@ -2879,6 +3158,8 @@
 
     // If exporting, use stored settings strictly. If live editing, use DOM values (which reflect current slider state).
     let bri, con, sat, temp, brl, vib, sep, fad, gIntensity, gSize, gColor, gDist, vigAmount, adjC, adjM, adjY, adjK;
+    // 효과 섹션(필름 색 · 빛과 질감): 모두 0~1, 녹색 톤만 −1~1
+    let fx;
 
     if (isExport) {
         bri = parseInt(s.brightness); 
@@ -2887,6 +3168,7 @@
         temp = parseInt(s.temperature);
         brl = (parseInt(s.brilliance) || 0) / 100;
         vib = (parseInt(s.vibrance) || 0) / 100;
+        fx = readEffectSettings((id) => s[id], s.splitToneStyle);
         sep = parseInt(s.sepia) / 100;
         fad = parseInt(s.fade) / 100;
         gIntensity = parseInt(s.grainIntensity) / 100;
@@ -2905,6 +3187,7 @@
         temp = parseInt(temperature.value);
         brl = parseInt(brilliance.value) / 100;
         vib = parseInt(vibrance.value) / 100;
+        fx = readEffectSettings((id) => document.getElementById(id).value, currentSplitToneStyle);
         sep = parseInt(sepia.value) / 100;
         fad = parseInt(fade.value) / 100;
         gIntensity = parseInt(grainIntensity.value) / 100;
@@ -2923,6 +3206,18 @@
 
     // 휘도: 밝기별로 더할 양 (그림자는 올리고 하이라이트는 누른다)
     const brillianceTable = brl > 0 ? getBrillianceTable(brl) : null;
+
+    // 필름 색 준비
+    const filmColorActive = fx.rolloff > 0 || fx.splitTone > 0 || fx.greenTone !== 0 || fx.density > 0;
+    const rolloffTable = fx.rolloff > 0 ? getRolloffTable(fx.rolloff) : null;
+    const splitColors = SPLIT_TONE_STYLES[fx.splitToneStyle] || SPLIT_TONE_STYLES['teal-orange'];
+    const splitWeights = fx.splitTone > 0 ? getToneWeights() : null;
+    const greenMatrix = fx.greenTone !== 0 ? getHueRotateMatrix(fx.greenTone * 28) : null;
+    // 반복문 안에서 객체를 찾지 않도록 지역 변수로 꺼내 둔다
+    const fxDensity = fx.density, fxSplit = fx.splitTone;
+    const splitSR = splitColors.shadow[0], splitSG = splitColors.shadow[1], splitSB = splitColors.shadow[2];
+    const splitHR = splitColors.highlight[0], splitHG = splitColors.highlight[1], splitHB = splitColors.highlight[2];
+    const splitShadowW = splitWeights ? splitWeights.shadowW : null, splitHighW = splitWeights ? splitWeights.highW : null;
 
     // Film tone (preset-only): split toning weights + per-channel curves
     const tone = isExport ? pickTone(s) : currentTone;
@@ -3028,6 +3323,57 @@
         b = 255 * (1 - y) * (1 - k);
       }
 
+      // 6.7 필름 색 (효과 섹션). 프리셋 필름 톤보다 먼저 적용한다.
+      if (filmColorActive) {
+        // 색 농도: 색을 진하게 하면서 색이 진한 곳일수록 밝기를 눌러 무겁게
+        if (fxDensity > 0) {
+          const max = r > g ? (r > b ? r : b) : (g > b ? g : b);
+          const min = r < g ? (r < b ? r : b) : (g < b ? g : b);
+          let chroma = (max - min) / 255;
+          if (chroma > 1) chroma = 1;
+          const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          const k = 1 + 0.35 * fxDensity;
+          const dark = 1 - 0.22 * fxDensity * chroma;
+          r = (gray + k * (r - gray)) * dark;
+          g = (gray + k * (g - gray)) * dark;
+          b = (gray + k * (b - gray)) * dark;
+        }
+        // 녹색 톤: 녹색 계열(색상 약 55°~165°)만 색상을 돌린다. +는 청록 쪽, −는 노란 쪽
+        if (greenMatrix && g > r && g > b) {
+          const d = g - (r < b ? r : b);
+          if (d > 4) {
+            const hue = 60 * ((b - r) / d) + 120;
+            let wgt = Math.max(0, 1 - Math.abs(hue - 110) / 55);
+            wgt = wgt * wgt * (3 - 2 * wgt) * Math.min(1, d / 40);
+            if (wgt > 0) {
+              const m = greenMatrix;
+              const nr = m[0] * r + m[1] * g + m[2] * b;
+              const ng = m[3] * r + m[4] * g + m[5] * b;
+              const nb = m[6] * r + m[7] * g + m[8] * b;
+              r += (nr - r) * wgt;
+              g += (ng - g) * wgt;
+              b += (nb - b) * wgt;
+            }
+          }
+        }
+        // 스플릿 톤: 그림자와 밝은 부분에 정해진 두 색을 입힌다
+        if (splitShadowW) {
+          let li = (0.2126 * r + 0.7152 * g + 0.0722 * b) | 0;
+          if (li < 0) li = 0; else if (li > 255) li = 255;
+          const sw = splitShadowW[li] * fxSplit;
+          const hw = splitHighW[li] * fxSplit;
+          r += splitSR * sw + splitHR * hw;
+          g += splitSG * sw + splitHG * hw;
+          b += splitSB * sw + splitHB * hw;
+        }
+        // 하이라이트 롤오프: 밝은 부분을 어깨 곡선으로 부드럽게 눌러 하얗게 잘리지 않게
+        if (rolloffTable) {
+          r = rolloffTable[r <= 0 ? 0 : (r >= 255 ? 255 : r | 0)];
+          g = rolloffTable[g <= 0 ? 0 : (g >= 255 ? 255 : g | 0)];
+          b = rolloffTable[b <= 0 ? 0 : (b >= 255 ? 255 : b | 0)];
+        }
+      }
+
       // 6.6 Film tone: tint shadows/highlights by brightness, then tone curves
       if (toneActive) {
         let li = (0.2126 * r + 0.7152 * g + 0.0722 * b) | 0;
@@ -3048,6 +3394,10 @@
       dst[i + 2] = Math.min(255, Math.max(0, b));
       dst[i + 3] = srcData[i + 3]; // 투명도 유지
     }
+
+    // 6.8 빛과 질감 (효과 섹션). 그레인이 번지지 않게 그레인보다 먼저.
+    if (fx.softness > 0) applyFilmSoftness(dst, w, h, fx.softness);
+    if (fx.bloom > 0 || fx.halation > 0) applyGlow(dst, w, h, fx.bloom, fx.halation);
 
     // 7. Grain
     if (gIntensity > 0) {

@@ -380,6 +380,62 @@
               </label>
               <input type="range" id="fade" min="0" max="100" value="0" class="slider">
             </div>
+            <h4 class="control-subtitle">필름 색</h4>
+            <div class="control-group" title="밝은 부분이 하얗게 잘리지 않고 필름처럼 부드럽게 넘어갑니다">
+              <label>
+                <span class="label-text">하이라이트 롤오프</span>
+                <span class="label-value" id="highlightRolloffVal">0</span>
+              </label>
+              <input type="range" id="highlightRolloff" min="0" max="100" value="0" class="slider">
+            </div>
+            <div class="control-group" title="그림자와 밝은 부분에 어울리는 두 색을 입힙니다">
+              <label>
+                <span class="label-text">스플릿 톤</span>
+                <span class="label-value" id="splitToneVal">0</span>
+              </label>
+              <div class="btn-group split-tone-styles" id="splitToneStyle">
+                <button class="btn-option active" data-value="teal-orange">청록·주황</button>
+                <button class="btn-option" data-value="teal-cream">청록·크림</button>
+                <button class="btn-option" data-value="blue-gold">파랑·노랑</button>
+              </div>
+              <input type="range" id="splitTone" min="0" max="100" value="0" class="slider" aria-label="스플릿 톤 세기">
+            </div>
+            <div class="control-group" title="풀·나무 색만 바꿉니다. −는 노란 녹색, +는 청록 녹색">
+              <label>
+                <span class="label-text">녹색 톤</span>
+                <span class="label-value" id="greenToneVal">0</span>
+              </label>
+              <input type="range" id="greenTone" min="-100" max="100" value="0" class="slider">
+            </div>
+            <div class="control-group" title="색을 깊고 무겁게 만듭니다. 채도와 달리 밝기를 함께 눌러 튀지 않습니다">
+              <label>
+                <span class="label-text">색 농도</span>
+                <span class="label-value" id="colorDensityVal">0</span>
+              </label>
+              <input type="range" id="colorDensity" min="0" max="100" value="0" class="slider">
+            </div>
+            <h4 class="control-subtitle">빛과 질감</h4>
+            <div class="control-group" title="디지털의 지나친 선명함을 걷어냅니다. 그레인은 선명하게 남습니다">
+              <label>
+                <span class="label-text">필름 해상력</span>
+                <span class="label-value" id="filmSoftnessVal">0</span>
+              </label>
+              <input type="range" id="filmSoftness" min="0" max="100" value="0" class="slider">
+            </div>
+            <div class="control-group" title="밝은 부분이 은은하게 퍼지는 몽환적인 빛">
+              <label>
+                <span class="label-text">블룸</span>
+                <span class="label-value" id="bloomVal">0</span>
+              </label>
+              <input type="range" id="bloom" min="0" max="100" value="0" class="slider">
+            </div>
+            <div class="control-group" title="아주 밝은 빛 주변에 붉은 번짐이 생기는 시네마 필름 느낌">
+              <label>
+                <span class="label-text">할레이션</span>
+                <span class="label-value" id="halationVal">0</span>
+              </label>
+              <input type="range" id="halation" min="0" max="100" value="0" class="slider">
+            </div>
           </div>
 
           <!-- Frame Section -->
