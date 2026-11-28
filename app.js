@@ -2952,10 +2952,32 @@
     ];
   }
 
+  // 그릴 때마다 큰 배열을 새로 만들지 않도록, 크기가 같으면 지난번 배열을 다시 쓴다.
+  // (슬라이더를 끄는 동안 수 MB씩 만들고 버리면 휴대폰에서 메모리 정리로 멈칫할 수 있다)
+  // zero가 true면 0으로 비워서 준다. 그리는 과정은 한 번에 끝나므로 같은 배열을 겹쳐 쓸 일은 없다.
+  const scratchBuffers = new Map();
+  function getScratch(key, Type, length, zero = false) {
+    let buf = scratchBuffers.get(key);
+    if (!buf || buf.length !== length || !(buf instanceof Type)) {
+      buf = new Type(length);
+      scratchBuffers.set(key, buf);
+    } else if (zero) {
+      buf.fill(0);
+    }
+    return buf;
+  }
+  let scratchImageData = null;
+  function getScratchImageData(w, h) {
+    if (!scratchImageData || scratchImageData.width !== w || scratchImageData.height !== h) {
+      scratchImageData = new ImageData(w, h);
+    }
+    return scratchImageData;
+  }
+
   // 한 채널 평면을 상자 흐림 3번으로 가우스처럼 흐린다 (작은 평면용)
   function blurPlane(plane, w, h, radius) {
     if (radius < 1) return plane;
-    const tmp = new Float32Array(plane.length);
+    const tmp = getScratch('blurTmp', Float32Array, plane.length);
     for (let pass = 0; pass < 3; pass++) {
       const size = radius * 2 + 1;
       for (let y = 0; y < h; y++) {
@@ -2983,7 +3005,7 @@
   function applyFilmSoftness(pixels, w, h, amount) {
     const radius = Math.max(1, Math.round(Math.max(w, h) / 1000));
     const mix = 0.8 * amount;
-    const blurred = new Uint8ClampedArray(pixels.length);
+    const blurred = getScratch('softBlur', Uint8ClampedArray, pixels.length);
     const size = radius * 2 + 1;
     // 가로: 색은 투명도를 곱한 값으로 흐린다. 투명한 픽셀의 색(보통 검정)이 가장자리에 섞여
     // 어두운 테두리가 생기지 않게 하려는 것. 불투명한 사진은 곱해도 값이 그대로라 결과가 같다.
@@ -3010,7 +3032,7 @@
     }
     // 세로 + 섞기: 열마다 합을 들고 위에서 아래로 한 줄씩 내려간다 (메모리를 순서대로 읽어서 빠르다)
     const rowLen = w * 4;
-    const colSum = new Float32Array(rowLen);
+    const colSum = getScratch('softColSum', Float32Array, rowLen, true);
     for (let y = -radius; y <= radius; y++) {
       const off = Math.min(h - 1, Math.max(0, y)) * rowLen;
       for (let i = 0; i < rowLen; i++) colSum[i] += blurred[off + i];
@@ -3057,13 +3079,13 @@
     const sw = Math.ceil(w / f), sh = Math.ceil(h / f);
     const n = sw * sh;
     const { bloomMask, haloMask, selfMask } = getGlowMaskTables();
-    const count = new Float32Array(n);
-    const colIndex = new Int32Array(w);
+    const count = getScratch('glowCount', Float32Array, n, true);
+    const colIndex = getScratch('glowColIndex', Int32Array, w);
     for (let x = 0; x < w; x++) colIndex[x] = (x / f) | 0;
-    const bloomR = bloomAmount > 0 ? new Float32Array(n) : null;
-    const bloomG = bloomAmount > 0 ? new Float32Array(n) : null;
-    const bloomB = bloomAmount > 0 ? new Float32Array(n) : null;
-    const halo = halationAmount > 0 ? new Float32Array(n) : null;
+    const bloomR = bloomAmount > 0 ? getScratch('bloomR', Float32Array, n, true) : null;
+    const bloomG = bloomAmount > 0 ? getScratch('bloomG', Float32Array, n, true) : null;
+    const bloomB = bloomAmount > 0 ? getScratch('bloomB', Float32Array, n, true) : null;
+    const halo = halationAmount > 0 ? getScratch('halo', Float32Array, n, true) : null;
 
     // 줄이기: 칸마다 평균
     for (let y = 0; y < h; y++) {
@@ -3098,7 +3120,7 @@
     const bloomMix = 0.75 * bloomAmount;
     const haloMix = 1.1 * halationAmount * 255;
     // 가로 위치별 칸 번호와 가중치는 모든 줄에서 같으므로 한 번만 계산
-    const ix0 = new Int32Array(w), ix1 = new Int32Array(w), itx = new Float32Array(w);
+    const ix0 = getScratch('glowIx0', Int32Array, w), ix1 = getScratch('glowIx1', Int32Array, w), itx = getScratch('glowItx', Float32Array, w);
     for (let x = 0; x < w; x++) {
       const fxp = Math.min(sw - 1, Math.max(0, (x + 0.5) / f - 0.5));
       ix0[x] = fxp | 0; ix1[x] = Math.min(sw - 1, ix0[x] + 1); itx[x] = fxp - ix0[x];
@@ -3165,7 +3187,8 @@
     // We use a shared buffer to avoid creating new ImageData every frame if possible
     // But since we modify pixels, we need a fresh copy from originalPixels
     const srcData = imgData.originalPixels.data;
-    const output = targetCtx.createImageData(w, h); // Use target context to create compatible ImageData
+    // 결과를 담을 ImageData도 크기가 같으면 다시 쓴다. 아래 반복문이 모든 픽셀의 RGBA를 새로 쓰므로 지난 값이 남지 않는다.
+    const output = getScratchImageData(w, h);
     const dst = output.data;
 
     // Read settings
