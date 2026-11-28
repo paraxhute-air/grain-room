@@ -1316,12 +1316,12 @@
     scheduleApply();
   });
 
-  // ===== 그레인 필름 감도 버튼 =====
-  // 감도가 높을수록 입자가 크고 색 얼룩이 많다. 고운 필름일수록 밝은 곳을 깨끗하게 둔다(분포↑).
+  // ===== 그레인 감도 버튼 =====
+  // 감도가 높을수록 입자가 크고 색 얼룩이 많다. 고운 쪽일수록 밝은 곳을 깨끗하게 둔다(분포↑).
   const GRAIN_PRESETS = {
-    '100': { grainIntensity: 18, grainSize: 1, grainColor: 15, grainDistribution: 60, blendMode: 'overlay' },
-    '400': { grainIntensity: 32, grainSize: 1, grainColor: 30, grainDistribution: 50, blendMode: 'overlay' },
-    '1600': { grainIntensity: 55, grainSize: 2, grainColor: 45, grainDistribution: 30, blendMode: 'overlay' },
+    '300': { grainIntensity: 18, grainSize: 1, grainColor: 15, grainDistribution: 60, blendMode: 'overlay' },
+    '600': { grainIntensity: 32, grainSize: 1, grainColor: 30, grainDistribution: 50, blendMode: 'overlay' },
+    '1200': { grainIntensity: 55, grainSize: 2, grainColor: 45, grainDistribution: 30, blendMode: 'overlay' },
   };
   const GRAIN_PRESET_SLIDERS = [grainIntensity, grainSize, grainColor, grainDistribution];
 
