@@ -1065,17 +1065,31 @@
 
   sliders.forEach((slider) => {
     slider.addEventListener('input', () => {
+      snapshotBeforeSliderEdit();
       if (activePresetId) clearPresetState();
       if (slider === brightness || slider === contrast || slider === temperature) clearAutoCorrectState();
       updateValueDisplay(slider);
       saveCurrentSettings(); // Save live
       scheduleApply();
     });
-    // Add 'change' event to save snapshot on release
-    slider.addEventListener('change', () => {
-        saveSnapshot('light'); // Slider changes are light
-    });
+    // 손을 떼면 한 번의 조작이 끝난다. 다음 조작 때 다시 직전 상태를 기록한다.
+    slider.addEventListener('change', endSliderEdit);
   });
+
+  // 실행 취소용 기록은 값이 바뀌기 "전" 상태여야 한다.
+  // 드래그 한 번에 input이 여러 번 오므로, 조작이 시작될 때 한 번만 기록한다.
+  let sliderEditSnapshotTaken = false;
+  function snapshotBeforeSliderEdit() {
+    if (sliderEditSnapshotTaken) return;
+    saveSnapshot('light');
+    sliderEditSnapshotTaken = true;
+  }
+  function endSliderEdit() {
+    sliderEditSnapshotTaken = false;
+  }
+  // 드래그하다 원래 값에서 손을 떼면 change가 오지 않으므로 손을 뗄 때도 끝낸다
+  window.addEventListener('pointerup', endSliderEdit);
+  window.addEventListener('pointercancel', endSliderEdit);
 
   function updateValueDisplay(slider) {
     const display = valueDisplays[slider.id];
@@ -1211,12 +1225,11 @@
   });
 
   presetStrength.addEventListener('input', () => {
+    snapshotBeforeSliderEdit();
     applyPresetStrength();
   });
 
-  presetStrength.addEventListener('change', () => {
-    saveSnapshot('light');
-  });
+  presetStrength.addEventListener('change', endSliderEdit);
 
   // ===== 자동 보정 =====
   // 원본 픽셀을 분석해 밝기·대비·색온도 슬라이더 값을 구한다.
