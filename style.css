@@ -1250,6 +1250,12 @@ body.light-mode .theme-toggle .sun { display: block; }
   padding: 10px 16px;
 }
 
+/* 자동 보정 버튼은 슬라이더 위에 놓이는 보조 버튼이라 다른 전체 너비 버튼보다 낮게 */
+.btn-auto-correct {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
 /* 자동 보정이 적용된 상태: 다른 선택 상태와 같은 빨간 테두리로, 누르면 취소된다는 걸 보여 준다 */
 .btn-auto-correct.is-applied,
 .btn-auto-correct.is-applied:hover {
