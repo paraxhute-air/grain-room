@@ -157,8 +157,10 @@
   const MAX_IMAGE_COUNT = 20;
   const MAX_IMAGE_SIZE = 2048;
   const DB_NAME = 'grain-room-db';
-  const DB_VERSION = 1;
+  // 2: 사진 파일을 설정과 따로 저장한다 (설정을 저장할 때마다 사진을 다시 쓰지 않도록)
+  const DB_VERSION = 2;
   const IMAGE_STORE = 'images';
+  const BLOB_STORE = 'imageBlobs';
   let persistTimer = null;
 
   // Text overlay state
@@ -317,20 +319,25 @@
         if (!db.objectStoreNames.contains(IMAGE_STORE)) {
           db.createObjectStore(IMAGE_STORE, { keyPath: 'id' });
         }
+        if (!db.objectStoreNames.contains(BLOB_STORE)) {
+          db.createObjectStore(BLOB_STORE, { keyPath: 'id' });
+        }
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
   }
 
-  function dbRequest(mode, operation) {
+  // storeNames에 적은 저장소들을 한 트랜잭션으로 열어 operation(store, ...)에 차례로 넘긴다.
+  // operation이 함수를 돌려주면 트랜잭션이 끝난 뒤 그 함수의 결과로 끝난다 (여러 요청을 합칠 때).
+  function dbRequest(mode, operation, storeNames = [IMAGE_STORE]) {
     return openProjectDB().then((db) => new Promise((resolve, reject) => {
-      const transaction = db.transaction(IMAGE_STORE, mode);
-      const store = transaction.objectStore(IMAGE_STORE);
+      const transaction = db.transaction(storeNames, mode);
+      const stores = storeNames.map((name) => transaction.objectStore(name));
       let result;
 
       try {
-        result = operation(store);
+        result = operation(...stores);
       } catch (error) {
         db.close();
         reject(error);
@@ -339,7 +346,7 @@
 
       transaction.oncomplete = () => {
         db.close();
-        resolve(result && result.result);
+        resolve(typeof result === 'function' ? result() : result && result.result);
       };
       transaction.onerror = () => {
         db.close();
@@ -360,16 +367,25 @@
       id: imgData.id,
       name: imgData.name || 'grain-room-image',
       addedAt: imgData.addedAt,
-      blob: imgData.sourceBlob,
       settings: JSON.parse(JSON.stringify(imgData.settings)),
       textOverlay: JSON.parse(JSON.stringify(imgData.textOverlay)),
       updatedAt: Date.now()
     };
   }
 
+  // 설정은 매번 쓰고, 사진 파일은 아직 저장하지 않았을 때만 같은 트랜잭션에서 한 번 쓴다.
+  // 원본 사진(sourceBlob)은 자르기·회전해도 바뀌지 않는다.
   function persistImage(imgData) {
     if (!imgData || !imgData.sourceBlob) return Promise.resolve();
-    return dbRequest('readwrite', (store) => store.put(getPersistedImageData(imgData)));
+    const writeBlob = !imgData.blobPersisted;
+    const blob = imgData.sourceBlob;
+    return dbRequest('readwrite', (store, blobStore) => {
+      if (writeBlob) blobStore.put({ id: imgData.id, blob });
+      return store.put(getPersistedImageData(imgData));
+    }, [IMAGE_STORE, BLOB_STORE]).then((result) => {
+      if (writeBlob) imgData.blobPersisted = true;
+      return result;
+    });
   }
 
   // 저장할 사진은 예약할 때 모아 두고 한꺼번에 저장한다.
@@ -399,15 +415,37 @@
   }
 
   function deletePersistedImage(id) {
-    return dbRequest('readwrite', (store) => store.delete(id));
+    return dbRequest('readwrite', (store, blobStore) => {
+      blobStore.delete(id);
+      return store.delete(id);
+    }, [IMAGE_STORE, BLOB_STORE]);
   }
 
+  // 설정 기록에 사진 파일을 id로 붙여 돌려준다.
+  // 예전 형식(설정 기록 안에 사진이 들어 있음)은 그 사진을 그대로 쓰고, 다음 저장 때 새 저장소로 옮긴다.
   function getPersistedImages() {
-    return dbRequest('readonly', (store) => store.getAll());
+    return dbRequest('readonly', (store, blobStore) => {
+      const recordsRequest = store.getAll();
+      const blobsRequest = blobStore.getAll();
+      return () => {
+        const blobs = new Map((blobsRequest.result || []).map((entry) => [entry.id, entry.blob]));
+        return (recordsRequest.result || []).map((record) => {
+          const inlineBlob = record.blob instanceof Blob ? record.blob : null;
+          return {
+            ...record,
+            blob: inlineBlob || blobs.get(record.id) || null,
+            blobPersisted: !inlineBlob && blobs.has(record.id)
+          };
+        });
+      };
+    }, [IMAGE_STORE, BLOB_STORE]);
   }
 
   function clearPersistedImages() {
-    return dbRequest('readwrite', (store) => store.clear());
+    return dbRequest('readwrite', (store, blobStore) => {
+      blobStore.clear();
+      return store.clear();
+    }, [IMAGE_STORE, BLOB_STORE]);
   }
 
   // Saved work by time since the last edit: up to 1 hour reopens silently,
@@ -737,6 +775,8 @@
               // 처음 추가된 순서. 복원할 때 이 순서로 정렬한다 (예전 저장분은 마지막 저장 시각으로 대신)
               addedAt: persisted.addedAt ?? persisted.updatedAt ?? nextAddedAt(),
               sourceBlob: file,
+              // 사진 파일이 이미 새 저장소에 있으면 다시 쓰지 않는다
+              blobPersisted: persisted.blobPersisted === true,
               initialImage: normalizedImage,
               originalImage: normalizedImage,
               width: w,
