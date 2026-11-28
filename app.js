@@ -3625,6 +3625,8 @@
     const negRedMatrix = fx.negative > 0 ? getHueRotateMatrix(-10 * fx.negative) : null;
     const vividTable = fx.vivid > 0 ? getVividTable(fx.vivid) : null;
     const fxVivid = fx.vivid;
+    // 비비드의 초록은 녹색 톤처럼 에메랄드 쪽으로 최대 25° 돌려 살린다
+    const vividGreenMatrix = fx.vivid > 0 ? getHueRotateMatrix(25 * fx.vivid) : null;
     const purpleTable = fx.purple > 0 || fx.pink > 0 ? getPurpleTable(fx.purple, fx.pink) : null;
     const rolloffTable = fx.rolloff > 0 ? getRolloffTable(fx.rolloff) : null;
     const splitColors = SPLIT_TONE_STYLES[fx.splitToneStyle] || SPLIT_TONE_STYLES['teal-orange'];
@@ -3802,17 +3804,24 @@
             if (max === r) { hue = 60 * ((g - b) / d); if (hue < 0) hue += 360; }
             else if (max === g) hue = 60 * ((b - r) / d) + 120;
             else hue = 60 * ((r - g) / d) + 240;
-            // 빨강: 355° 중심 ±28° (0° 넘어가는 부분 포함) / 초록: 115° 중심 ±50°
+            // 빨강: 355° 중심 ±28° (0° 넘어가는 부분 포함)
+            // 초록: 녹색 톤과 같은 범위(110° 중심 ±60°, 올리브·노란 녹색 포함), 옅은 초록도 충분히
             const redDist = Math.min(Math.abs(hue - 355), 360 - Math.abs(hue - 355));
             let wr = Math.max(0, 1 - redDist / 28); wr = wr * wr * (3 - 2 * wr);
-            let wg = Math.max(0, 1 - Math.abs(hue - 115) / 50); wg = wg * wg * (3 - 2 * wg);
-            const chromaW = d < 25 ? d / 25 : 1;
-            wr *= chromaW; wg *= chromaW;
-            const w = wr > wg ? wr : wg;
-            if (w > 0) {
+            let wg = Math.max(0, 1 - Math.abs(hue - 110) / 60); wg = wg * wg * (3 - 2 * wg);
+            wr *= d < 25 ? d / 25 : 1;
+            wg *= d < 12 ? d / 12 : 1;
+            if (wg > 0) {
+              // 초록을 에메랄드 쪽으로 돌린다
+              const m = vividGreenMatrix;
+              const nr = m[0] * r + m[1] * g + m[2] * b, ng = m[3] * r + m[4] * g + m[5] * b, nb = m[6] * r + m[7] * g + m[8] * b;
+              r += (nr - r) * wg; g += (ng - g) * wg; b += (nb - b) * wg;
+            }
+            if (wr > 0 || wg > 0) {
+              // 빨강 채도 +35%·8% 짙게, 초록 채도 +50%·10% 짙게
               const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-              const k = 1 + 0.35 * fxVivid * w;
-              const deepen = 1 - fxVivid * (0.08 * wr + 0.06 * wg);
+              const k = 1 + fxVivid * (0.35 * wr + 0.5 * wg);
+              const deepen = 1 - fxVivid * (0.08 * wr + 0.1 * wg);
               r = (gray + k * (r - gray)) * deepen;
               g = (gray + k * (g - gray)) * deepen;
               b = (gray + k * (b - gray)) * deepen;
