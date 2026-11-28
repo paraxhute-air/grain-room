@@ -320,10 +320,18 @@
     }));
   }
 
+  // 같은 밀리초에 여러 장을 추가해도 순서가 겹치지 않게 항상 커지는 값을 준다
+  let lastAddedAt = 0;
+  function nextAddedAt() {
+    lastAddedAt = Math.max(Date.now(), lastAddedAt + 1);
+    return lastAddedAt;
+  }
+
   function getPersistedImageData(imgData) {
     return {
       id: imgData.id,
       name: imgData.name || 'grain-room-image',
+      addedAt: imgData.addedAt,
       blob: imgData.sourceBlob,
       settings: JSON.parse(JSON.stringify(imgData.settings)),
       textOverlay: JSON.parse(JSON.stringify(imgData.textOverlay)),
@@ -698,6 +706,8 @@
             resolve({
               id: persisted.id || (window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random()}`),
               name: persisted.name || file.name || 'grain-room-image',
+              // 처음 추가된 순서. 복원할 때 이 순서로 정렬한다 (예전 저장분은 마지막 저장 시각으로 대신)
+              addedAt: persisted.addedAt ?? persisted.updatedAt ?? nextAddedAt(),
               sourceBlob: file,
               initialImage: normalizedImage,
               originalImage: normalizedImage,
@@ -733,7 +743,8 @@
       const records = await getPersistedImages();
       const restoredRecords = records
         .filter((record) => record.blob instanceof Blob)
-        .sort((a, b) => (a.updatedAt || 0) - (b.updatedAt || 0))
+        // 마지막 저장 시각이 아니라 처음 추가된 순서로 정렬해야 새로고침해도 사진 순서가 그대로다
+        .sort((a, b) => (a.addedAt ?? a.updatedAt ?? 0) - (b.addedAt ?? b.updatedAt ?? 0))
         .slice(0, MAX_IMAGE_COUNT);
 
       if (restoredRecords.length === 0) return;
