@@ -60,6 +60,8 @@
   const bloom = document.getElementById('bloom');
   const halation = document.getElementById('halation');
   const splitToneStyleGroup = document.getElementById('splitToneStyle');
+  const purpleShadow = document.getElementById('purpleShadow');
+  const pinkViolet = document.getElementById('pinkViolet');
   const blendModeGroup = document.getElementById('blendMode');
   const grainPresetGroup = document.getElementById('grainPresets');
 
@@ -121,6 +123,8 @@
     vibrance: document.getElementById('vibranceVal'),
     highlightRolloff: document.getElementById('highlightRolloffVal'),
     splitTone: document.getElementById('splitToneVal'),
+    purpleShadow: document.getElementById('purpleShadowVal'),
+    pinkViolet: document.getElementById('pinkVioletVal'),
     greenTone: document.getElementById('greenToneVal'),
     colorDensity: document.getElementById('colorDensityVal'),
     filmSoftness: document.getElementById('filmSoftnessVal'),
@@ -297,7 +301,7 @@
     brightness: 0, contrast: 0, saturation: 0, temperature: 0,
     brilliance: 0, vibrance: 0,
     sepia: 0, vignette: 0, fade: 0,
-    highlightRolloff: 0, splitTone: 0, splitToneStyle: 'teal-orange', greenTone: 0, colorDensity: 0,
+    highlightRolloff: 0, splitTone: 0, splitToneStyle: 'teal-orange', purpleShadow: 0, pinkViolet: 0, greenTone: 0, colorDensity: 0,
     filmSoftness: 0, bloom: 0, halation: 0,
     cyan: 0, magenta: 0, yellow: 0, key: 0,
     ...DEFAULT_TONE,
@@ -1041,6 +1045,8 @@
       fade: parseInt(fade.value),
       highlightRolloff: parseInt(highlightRolloff.value),
       splitTone: parseInt(splitTone.value),
+      purpleShadow: parseInt(purpleShadow.value),
+      pinkViolet: parseInt(pinkViolet.value),
       greenTone: parseInt(greenTone.value),
       colorDensity: parseInt(colorDensity.value),
       filmSoftness: parseInt(filmSoftness.value),
@@ -1080,6 +1086,8 @@
     fade.value = s.fade;
     highlightRolloff.value = s.highlightRolloff || 0;
     splitTone.value = s.splitTone || 0;
+    purpleShadow.value = s.purpleShadow || 0;
+    pinkViolet.value = s.pinkViolet || 0;
     greenTone.value = s.greenTone || 0;
     colorDensity.value = s.colorDensity || 0;
     filmSoftness.value = s.filmSoftness || 0;
@@ -1112,7 +1120,7 @@
   // ===== Controls Event Listeners =====
   const sliders = [
     grainIntensity, grainSize, grainColor, grainDistribution, brightness, contrast, saturation, temperature,
-    brilliance, vibrance, highlightRolloff, splitTone, greenTone, colorDensity, filmSoftness, bloom, halation, 
+    brilliance, vibrance, highlightRolloff, splitTone, purpleShadow, pinkViolet, greenTone, colorDensity, filmSoftness, bloom, halation, 
     sepia, vignette, fade, cyan, magenta, yellow, key
   ];
 
@@ -1231,6 +1239,8 @@
       fade: Number(fade.value),
       highlightRolloff: Number(highlightRolloff.value),
       splitTone: Number(splitTone.value),
+      purpleShadow: Number(purpleShadow.value),
+      pinkViolet: Number(pinkViolet.value),
       greenTone: Number(greenTone.value),
       colorDensity: Number(colorDensity.value),
       filmSoftness: Number(filmSoftness.value),
@@ -3060,6 +3070,8 @@
       rolloff: num('highlightRolloff'),
       splitTone: num('splitTone'),
       splitToneStyle: splitToneStyle || 'teal-orange',
+      purple: num('purpleShadow'),
+      pink: num('pinkViolet'),
       greenTone: num('greenTone'),
       density: num('colorDensity'),
       softness: num('filmSoftness'),
@@ -3089,6 +3101,27 @@
     }
     rolloffTableCache = { amount, tables: { curve, desat } };
     return rolloffTableCache.tables;
+  }
+
+  // 보라빛·핑크 보라 밝기별 RGB 표 (밝기 0~255 × RGB). 값 100일 때 더하는 양:
+  // 보라빛 R+8 G−6 B+18 — 밝기 20%까지 전부, 70%에서 0 (밝은 부분·흰색은 깨끗하게)
+  // 핑크 보라 R+16 G−8 B+12 — 밝기 15%에서 시작해 60%부터 전부, 90% 이상은 30%까지 줄여 흰색 보호
+  let purpleTableCache = { key: '', table: null };
+  function getPurpleTable(purple, pink) {
+    const key = `${purple},${pink}`;
+    if (purpleTableCache.key === key) return purpleTableCache.table;
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const table = new Float32Array(256 * 3);
+    for (let i = 0; i < 256; i++) {
+      const l = i / 255;
+      const pw = purple * (1 - smooth(0.2, 0.7, l));
+      const kw = pink * smooth(0.15, 0.6, l) * (1 - 0.7 * smooth(0.9, 1.0, l));
+      table[i * 3] = 8 * pw + 16 * kw;
+      table[i * 3 + 1] = -6 * pw - 8 * kw;
+      table[i * 3 + 2] = 18 * pw + 12 * kw;
+    }
+    purpleTableCache = { key, table };
+    return table;
   }
 
   // 밝기를 유지하며 색상을 돌리는 행렬 (CSS hue-rotate와 같은 식)
@@ -3400,7 +3433,9 @@
     const brillianceTable = brl > 0 ? getBrillianceTable(brl) : null;
 
     // 필름 색 준비
-    const filmColorActive = fx.rolloff > 0 || fx.splitTone > 0 || fx.greenTone !== 0 || fx.density > 0;
+    const filmColorActive = fx.rolloff > 0 || fx.splitTone > 0 || fx.greenTone !== 0 || fx.density > 0
+      || fx.purple > 0 || fx.pink > 0;
+    const purpleTable = fx.purple > 0 || fx.pink > 0 ? getPurpleTable(fx.purple, fx.pink) : null;
     const rolloffTable = fx.rolloff > 0 ? getRolloffTable(fx.rolloff) : null;
     const splitColors = SPLIT_TONE_STYLES[fx.splitToneStyle] || SPLIT_TONE_STYLES['teal-orange'];
     const splitWeights = fx.splitTone > 0 ? getToneWeights() : null;
@@ -3556,6 +3591,15 @@
               b = (b + (nb - b) * wgt) * tone;
             }
           }
+        }
+        // 보라빛·핑크 보라: 밝기별로 정해 둔 색을 더한다 (보라빛은 그림자 쪽, 핑크 보라는 밝은 쪽)
+        if (purpleTable) {
+          let li = (0.2126 * r + 0.7152 * g + 0.0722 * b) | 0;
+          if (li < 0) li = 0; else if (li > 255) li = 255;
+          const o = li * 3;
+          r += purpleTable[o];
+          g += purpleTable[o + 1];
+          b += purpleTable[o + 2];
         }
         // 스플릿 톤: 그림자와 밝은 부분에 정해진 두 색을 입힌다
         if (splitShadowW) {
