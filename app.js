@@ -64,6 +64,13 @@
   const pinkViolet = document.getElementById('pinkViolet');
   const vivid = document.getElementById('vivid');
   const negative = document.getElementById('negative');
+  // 아웃포커스
+  const focusBlur = document.getElementById('focusBlur');
+  const focusRange = document.getElementById('focusRange');
+  const focusX = document.getElementById('focusX');
+  const focusY = document.getElementById('focusY');
+  const focusShapeGroup = document.getElementById('focusShape');
+  const focusXGroup = document.getElementById('focusXGroup');
   const blendModeGroup = document.getElementById('blendMode');
   const grainPresetGroup = document.getElementById('grainPresets');
 
@@ -129,6 +136,10 @@
     pinkViolet: document.getElementById('pinkVioletVal'),
     vivid: document.getElementById('vividVal'),
     negative: document.getElementById('negativeVal'),
+    focusBlur: document.getElementById('focusBlurVal'),
+    focusRange: document.getElementById('focusRangeVal'),
+    focusX: document.getElementById('focusXVal'),
+    focusY: document.getElementById('focusYVal'),
     greenTone: document.getElementById('greenToneVal'),
     colorDensity: document.getElementById('colorDensityVal'),
     filmSoftness: document.getElementById('filmSoftnessVal'),
@@ -150,6 +161,7 @@
   let currentIndex = -1;
   let currentBlendMode = 'overlay';
   let currentSplitToneStyle = 'teal-orange';
+  let currentFocusShape = 'circle';
   let activePresetId = null;
   let presetBaseSettings = null;
   let currentTone = null; // tone values of the image being edited (set once DEFAULT_TONE exists)
@@ -306,6 +318,7 @@
     brilliance: 0, vibrance: 0,
     sepia: 0, vignette: 0, fade: 0,
     highlightRolloff: 0, splitTone: 0, splitToneStyle: 'teal-orange', purpleShadow: 0, pinkViolet: 0, greenTone: 0, colorDensity: 0, vivid: 0, negative: 0,
+    focusShape: 'circle', focusBlur: 0, focusRange: 40, focusX: 50, focusY: 50,
     filmSoftness: 0, bloom: 0, halation: 0,
     cyan: 0, magenta: 0, yellow: 0, key: 0,
     ...DEFAULT_TONE,
@@ -1053,6 +1066,11 @@
       pinkViolet: parseInt(pinkViolet.value),
       vivid: parseInt(vivid.value),
       negative: parseInt(negative.value),
+      focusBlur: parseInt(focusBlur.value),
+      focusRange: parseInt(focusRange.value),
+      focusX: parseInt(focusX.value),
+      focusY: parseInt(focusY.value),
+      focusShape: currentFocusShape,
       greenTone: parseInt(greenTone.value),
       colorDensity: parseInt(colorDensity.value),
       filmSoftness: parseInt(filmSoftness.value),
@@ -1096,6 +1114,12 @@
     pinkViolet.value = s.pinkViolet || 0;
     vivid.value = s.vivid || 0;
     negative.value = s.negative || 0;
+    focusBlur.value = s.focusBlur || 0;
+    focusRange.value = s.focusRange ?? 40;
+    focusX.value = s.focusX ?? 50;
+    focusY.value = s.focusY ?? 50;
+    currentFocusShape = s.focusShape || 'circle';
+    syncFocusShapeUI();
     greenTone.value = s.greenTone || 0;
     colorDensity.value = s.colorDensity || 0;
     filmSoftness.value = s.filmSoftness || 0;
@@ -1128,7 +1152,7 @@
   // ===== Controls Event Listeners =====
   const sliders = [
     grainIntensity, grainSize, grainColor, grainDistribution, brightness, contrast, saturation, temperature,
-    brilliance, vibrance, highlightRolloff, splitTone, purpleShadow, pinkViolet, greenTone, colorDensity, vivid, negative, filmSoftness, bloom, halation, 
+    brilliance, vibrance, highlightRolloff, splitTone, purpleShadow, pinkViolet, greenTone, colorDensity, vivid, negative, focusBlur, focusRange, focusX, focusY, filmSoftness, bloom, halation, 
     sepia, vignette, fade, cyan, magenta, yellow, key
   ];
 
@@ -1251,6 +1275,11 @@
       pinkViolet: Number(pinkViolet.value),
       vivid: Number(vivid.value),
       negative: Number(negative.value),
+      focusBlur: Number(focusBlur.value),
+      focusRange: Number(focusRange.value),
+      focusX: Number(focusX.value),
+      focusY: Number(focusY.value),
+      focusShape: currentFocusShape,
       greenTone: Number(greenTone.value),
       colorDensity: Number(colorDensity.value),
       filmSoftness: Number(filmSoftness.value),
@@ -1369,6 +1398,22 @@
     // 직접 조절할 때처럼 전체 룩 프리셋 선택은 푼다
     if (activePresetId) clearPresetState();
     updateGrainPresetButtons();
+    saveCurrentSettings();
+    scheduleApply();
+  });
+
+  // 아웃포커스 모양: 틸트시프트는 가로 띠라 가로 위치를 쓰지 않는다
+  function syncFocusShapeUI() {
+    focusShapeGroup.querySelectorAll('.btn-option').forEach((b) => b.classList.toggle('active', b.dataset.value === currentFocusShape));
+    focusXGroup.hidden = currentFocusShape === 'tilt';
+  }
+  focusShapeGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-option');
+    if (!btn || btn.dataset.value === currentFocusShape) return;
+    if (currentIndex !== -1) saveSnapshot('light');
+    currentFocusShape = btn.dataset.value;
+    syncFocusShapeUI();
+    clearPresetState();
     saveCurrentSettings();
     scheduleApply();
   });
@@ -3076,6 +3121,8 @@
 
   function readEffectSettings(get, splitToneStyle) {
     const num = (id) => (parseInt(get(id)) || 0) / 100;
+    // 기본값이 0이 아닌 값 (예전 저장분에 없으면 기본값으로)
+    const numOr = (id, fallback) => { const v = parseInt(get(id)); return (Number.isNaN(v) ? fallback : v) / 100; };
     return {
       rolloff: num('highlightRolloff'),
       splitTone: num('splitTone'),
@@ -3084,6 +3131,10 @@
       pink: num('pinkViolet'),
       vivid: num('vivid'),
       negative: num('negative'),
+      focusBlur: num('focusBlur'),
+      focusRange: numOr('focusRange', 40),
+      focusX: numOr('focusX', 50),
+      focusY: numOr('focusY', 50),
       greenTone: num('greenTone'),
       density: num('colorDensity'),
       softness: num('filmSoftness'),
@@ -3286,6 +3337,88 @@
       const addOff = Math.min(h - 1, y + radius + 1) * rowLen;
       const subOff = Math.max(0, y - radius) * rowLen;
       for (let i = 0; i < rowLen; i++) colSum[i] += blurred[addOff + i] - blurred[subOff + i];
+    }
+  }
+
+  // ===== 아웃포커스 =====
+  // 가볍게 만들기 위해 줄인 지도(배율 2~8)에서 약한 흐림(최대 반경의 40%)과 강한 흐림(100%)을 만들고,
+  // 원래 크기로 늘려(이중선형) 마스크에 따라 원본 → 약한 흐림 → 강한 흐림 순으로 섞는다.
+  // 최대 흐림 반경 = 강도 × 사진 대각선의 1.5% (미리보기·내보내기 결과가 같다).
+  // 투명도를 곱한 값으로 흐려 투명한 PNG 가장자리가 어두워지지 않게 한다. 투명도 자체는 흐리지 않는다.
+  function applyFocusBlur(pixels, w, h, amount, shape, range, centerX, centerY) {
+    const diag = Math.hypot(w, h);
+    const maxR = amount * 0.015 * diag;
+    if (maxR < 0.5) return;
+    const f = Math.max(2, Math.min(8, Math.round(maxR / 4)));
+    const sw = Math.ceil(w / f), sh = Math.ceil(h / f), n = sw * sh;
+    const count = getScratch('focusCount', Float32Array, n, true);
+    const l1 = [0, 1, 2, 3].map((c) => getScratch('focusL1_' + c, Float32Array, n, true));
+    const colIndex = getScratch('focusColIndex', Int32Array, w);
+    for (let x = 0; x < w; x++) colIndex[x] = (x / f) | 0;
+
+    // 줄이기: 칸마다 투명도를 곱한 색의 평균
+    for (let y = 0; y < h; y++) {
+      const rowBase = ((y / f) | 0) * sw;
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4, si = rowBase + colIndex[x];
+        const a = pixels[i + 3] / 255;
+        l1[0][si] += pixels[i] * a; l1[1][si] += pixels[i + 1] * a; l1[2][si] += pixels[i + 2] * a; l1[3][si] += a;
+        count[si]++;
+      }
+    }
+    const l2 = [0, 1, 2, 3].map((c) => getScratch('focusL2_' + c, Float32Array, n));
+    for (let c = 0; c < 4; c++) {
+      const src = l1[c], dstPlane = l2[c];
+      for (let i = 0; i < n; i++) { src[i] /= count[i] || 1; dstPlane[i] = src[i]; }
+    }
+    const r1 = Math.max(1, Math.round((0.4 * maxR) / f)), r2 = Math.max(1, Math.round(maxR / f));
+    for (let c = 0; c < 4; c++) { blurPlane(l1[c], sw, sh, r1); blurPlane(l2[c], sw, sh, r2); }
+
+    // 마스크 (0 = 선명, 1 = 가장 흐림)
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const cx = centerX * w, cy = centerY * h, half = diag / 2;
+    const isTilt = shape === 'tilt';
+    const edge0 = isTilt ? 0.03 + 0.3 * range : 0.05 + 0.6 * range;
+    const edge1 = edge0 + (isTilt ? 0.2 : 0.25);
+
+    const ix0 = getScratch('focusIx0', Int32Array, w), ix1 = getScratch('focusIx1', Int32Array, w), itx = getScratch('focusItx', Float32Array, w);
+    for (let x = 0; x < w; x++) {
+      const fxp = Math.min(sw - 1, Math.max(0, (x + 0.5) / f - 0.5));
+      ix0[x] = fxp | 0; ix1[x] = Math.min(sw - 1, ix0[x] + 1); itx[x] = fxp - ix0[x];
+    }
+    const sample = (planes, a, b, c, d, wa, wb, wc, wd, out) => {
+      for (let k = 0; k < 4; k++) { const p = planes[k]; out[k] = p[a] * wa + p[b] * wb + p[c] * wc + p[d] * wd; }
+    };
+    const s1 = [0, 0, 0, 0], s2 = [0, 0, 0, 0];
+    for (let y = 0; y < h; y++) {
+      const rowMask = isTilt ? smooth(edge0, edge1, Math.abs(y - cy) / h) : 0;
+      if (isTilt && rowMask <= 0) continue;
+      const fy = Math.min(sh - 1, Math.max(0, (y + 0.5) / f - 0.5));
+      const y0 = fy | 0, y1 = Math.min(sh - 1, y0 + 1), ty = fy - y0;
+      const row0 = y0 * sw, row1 = y1 * sw;
+      const dy = (y - cy) / half;
+      for (let x = 0; x < w; x++) {
+        let m = rowMask;
+        if (!isTilt) {
+          const dx = (x - cx) / half;
+          m = smooth(edge0, edge1, Math.sqrt(dx * dx + dy * dy));
+          if (m <= 0) continue;
+        }
+        const i = (y * w + x) * 4;
+        if (pixels[i + 3] === 0) continue;
+        const tx = itx[x];
+        const a = row0 + ix0[x], b = row0 + ix1[x], c = row1 + ix0[x], d = row1 + ix1[x];
+        const wa = (1 - tx) * (1 - ty), wb = tx * (1 - ty), wc = (1 - tx) * ty, wd = tx * ty;
+        sample(l1, a, b, c, d, wa, wb, wc, wd, s1);
+        sample(l2, a, b, c, d, wa, wb, wc, wd, s2);
+        // 투명도를 곱했던 값을 되돌린다
+        const k1 = s1[3] > 0 ? 1 / s1[3] : 0, k2 = s2[3] > 0 ? 1 / s2[3] : 0;
+        for (let ch = 0; ch < 3; ch++) {
+          const orig = pixels[i + ch];
+          const v1 = k1 ? s1[ch] * k1 : orig, v2 = k2 ? s2[ch] * k2 : v1;
+          pixels[i + ch] = m < 0.5 ? orig + (v1 - orig) * (m * 2) : v1 + (v2 - v1) * ((m - 0.5) * 2);
+        }
+      }
     }
   }
 
@@ -3787,6 +3920,11 @@
     }
 
     // 6.8 빛과 질감 (효과 섹션). 그레인이 번지지 않게 그레인보다 먼저.
+    // 아웃포커스는 렌즈에서 생기는 흐림이라 필름 효과(해상력·번짐·그레인)보다 먼저
+    if (fx.focusBlur > 0) {
+      const shape = isExport ? (s.focusShape || 'circle') : currentFocusShape;
+      applyFocusBlur(dst, w, h, fx.focusBlur, shape, fx.focusRange, fx.focusX, fx.focusY);
+    }
     if (fx.softness > 0) applyFilmSoftness(dst, w, h, fx.softness);
     if (fx.bloom > 0 || fx.halation > 0) applyGlow(dst, w, h, fx.bloom, fx.halation);
 
