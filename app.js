@@ -3670,36 +3670,39 @@
       else if (pos === 'top-right') { x = w - margin - padding; y = margin + padding; textAlign = 'right'; textBaseline = 'top'; }
       else if (pos === 'bottom-left') { x = margin + padding; y = h - margin - padding; textAlign = 'left'; textBaseline = 'bottom'; }
       else { x = w - margin - padding; y = h - margin - padding; textAlign = 'right'; textBaseline = 'bottom'; }
-      // 가로일 때 위아래는 글자 칸이 아니라 실제 숫자 모양의 끝에서 여백을 잰다.
-      // 글자 칸에는 숫자에 없는 아래·위 빈 공간이 있어서, 칸 기준이면 옆보다 위아래 여백이 넓어 보였다.
-      // 여기서는 사진 끝 선에 붙여 두고, 글꼴을 정한 뒤 실제 글자 크기를 재서 옮긴다.
+      // 글자 줄과 나란한 사진 끝(가로면 위·아래, 세로면 왼쪽·오른쪽)까지의 여백은
+      // 글자 칸이 아니라 실제 숫자 모양의 끝에서 잰다. 글자 칸에는 숫자에 없는 빈 공간이 있어서,
+      // 칸 기준이면 그쪽 여백만 넓어 보였다. 여기서는 사진 끝 선에 붙여 두고, 글꼴을 정한 뒤 글자 크기를 재서 옮긴다.
       const isTop = pos === 'top-left' || pos === 'top-right';
+      const isRightSide = pos === 'top-right' || pos === 'bottom-right';
       if (!isVertical) {
         y = isTop ? padding : h - padding;
         textBaseline = 'alphabetic';
+      } else {
+        x = isRightSide ? w - padding : padding;
       }
 
       ctx.translate(x, y);
       if (isVertical) {
-        const isRightSide = pos === 'top-right' || pos === 'bottom-right';
         // 왼쪽은 위→아래로 읽히게(+90°), 오른쪽은 그보다 180° 돌려 아래→위로 읽히게(-90°)
         ctx.rotate(isRightSide ? -Math.PI / 2 : Math.PI / 2);
-        // Adjust for rotation
-        if (pos === 'top-left') { textAlign = 'left'; textBaseline = 'bottom'; }
-        else if (pos === 'top-right') { textAlign = 'right'; textBaseline = 'bottom'; }
-        else if (pos === 'bottom-left') { textAlign = 'right'; textBaseline = 'bottom'; }
-        else { textAlign = 'left'; textBaseline = 'bottom'; }
+        // Adjust for rotation. 두 방향 모두 글자 아래쪽이 가까운 사진 옆 끝을 향한다.
+        if (pos === 'top-left') textAlign = 'left';
+        else if (pos === 'top-right') textAlign = 'right';
+        else if (pos === 'bottom-left') textAlign = 'right';
+        else textAlign = 'left';
+        textBaseline = 'alphabetic';
       }
 
       ctx.textAlign = textAlign;
       ctx.textBaseline = textBaseline;
 
-      // 글꼴을 정한 다음 부른다: 가로일 때 실제 숫자 끝이 사진 끝에서 dateEdgeMargin만큼 떨어지게 옮긴다
+      // 글꼴을 정한 다음 부른다: 실제 숫자 끝이 가까운 사진 끝에서 dateEdgeMargin만큼 떨어지게 옮긴다.
+      // 세로는 돌린 좌표에서 글자 아래쪽이 사진 옆 끝을 향하므로, 가로의 아래쪽 위치와 같은 계산이다.
       const dateEdgeMargin = Math.round(40 * scale);
       const alignDateToEdge = (extra = 0) => {
-        if (isVertical) return;
         const m = ctx.measureText(dateText);
-        if (isTop) ctx.translate(0, dateEdgeMargin + m.actualBoundingBoxAscent + extra);
+        if (!isVertical && isTop) ctx.translate(0, dateEdgeMargin + m.actualBoundingBoxAscent + extra);
         else ctx.translate(0, -(dateEdgeMargin + m.actualBoundingBoxDescent + extra));
       };
 
