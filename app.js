@@ -2985,16 +2985,27 @@
     const mix = 0.8 * amount;
     const blurred = new Uint8ClampedArray(pixels.length);
     const size = radius * 2 + 1;
-    // 가로
+    // 가로: 색은 투명도를 곱한 값으로 흐린다. 투명한 픽셀의 색(보통 검정)이 가장자리에 섞여
+    // 어두운 테두리가 생기지 않게 하려는 것. 불투명한 사진은 곱해도 값이 그대로라 결과가 같다.
     for (let y = 0; y < h; y++) {
       const row = y * w;
-      for (let c = 0; c < 3; c++) {
-        let sum = 0;
-        for (let x = -radius; x <= radius; x++) sum += pixels[(row + Math.min(w - 1, Math.max(0, x))) * 4 + c];
-        for (let x = 0; x < w; x++) {
-          blurred[(row + x) * 4 + c] = sum / size;
-          sum += pixels[(row + Math.min(w - 1, x + radius + 1)) * 4 + c] - pixels[(row + Math.max(0, x - radius)) * 4 + c];
-        }
+      let sR = 0, sG = 0, sB = 0, sA = 0;
+      for (let x = -radius; x <= radius; x++) {
+        const p = (row + Math.min(w - 1, Math.max(0, x))) * 4;
+        const a = pixels[p + 3], k = a / 255;
+        sR += pixels[p] * k; sG += pixels[p + 1] * k; sB += pixels[p + 2] * k; sA += a;
+      }
+      for (let x = 0; x < w; x++) {
+        const o = (row + x) * 4;
+        blurred[o] = sR / size; blurred[o + 1] = sG / size; blurred[o + 2] = sB / size; blurred[o + 3] = sA / size;
+        const pIn = (row + Math.min(w - 1, x + radius + 1)) * 4;
+        const pOut = (row + Math.max(0, x - radius)) * 4;
+        const aIn = pixels[pIn + 3], kIn = aIn / 255;
+        const aOut = pixels[pOut + 3], kOut = aOut / 255;
+        sR += pixels[pIn] * kIn - pixels[pOut] * kOut;
+        sG += pixels[pIn + 1] * kIn - pixels[pOut + 1] * kOut;
+        sB += pixels[pIn + 2] * kIn - pixels[pOut + 2] * kOut;
+        sA += aIn - aOut;
       }
     }
     // 세로 + 섞기: 열마다 합을 들고 위에서 아래로 한 줄씩 내려간다 (메모리를 순서대로 읽어서 빠르다)
@@ -3004,14 +3015,18 @@
       const off = Math.min(h - 1, Math.max(0, y)) * rowLen;
       for (let i = 0; i < rowLen; i++) colSum[i] += blurred[off + i];
     }
-    const inv = 1 / size;
     for (let y = 0; y < h; y++) {
       const row = y * rowLen;
       for (let i = 0; i < rowLen; i += 4) {
         const idx = row + i;
-        pixels[idx] += (colSum[i] * inv - pixels[idx]) * mix;
-        pixels[idx + 1] += (colSum[i + 1] * inv - pixels[idx + 1]) * mix;
-        pixels[idx + 2] += (colSum[i + 2] * inv - pixels[idx + 2]) * mix;
+        const alphaSum = colSum[i + 3];
+        // 완전히 투명한 픽셀은 보이지 않으니 건드리지 않는다
+        if (pixels[idx + 3] === 0 || alphaSum <= 0) continue;
+        // 투명도를 곱해 흐린 색을 다시 투명도로 나눠 원래 색으로 되돌린다
+        const unpremul = 255 / alphaSum;
+        pixels[idx] += (colSum[i] * unpremul - pixels[idx]) * mix;
+        pixels[idx + 1] += (colSum[i + 1] * unpremul - pixels[idx + 1]) * mix;
+        pixels[idx + 2] += (colSum[i + 2] * unpremul - pixels[idx + 2]) * mix;
       }
       const addOff = Math.min(h - 1, y + radius + 1) * rowLen;
       const subOff = Math.max(0, y - radius) * rowLen;
