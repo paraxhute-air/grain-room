@@ -21,6 +21,7 @@
   const btnRotate = document.getElementById('btnRotate');
   const btnUndo = document.getElementById('btnUndo');
   const btnRedo = document.getElementById('btnRedo');
+  const btnAutoCorrect = document.getElementById('btnAutoCorrect');
   const btnNewImage = document.getElementById('btnNewImage');
   const btnDownloadOpen = document.getElementById('btnDownloadOpen');
   const downloadModal = document.getElementById('downloadModal');
@@ -1211,6 +1212,94 @@
 
   presetStrength.addEventListener('change', () => {
     saveSnapshot('light');
+  });
+
+  // ===== 자동 보정 =====
+  // 원본 픽셀을 분석해 밝기·대비·색온도 슬라이더 값을 구한다.
+  // renderImageToContext의 처리 순서(밝기 더하기 → 128 기준 대비 → 색온도 R+t, B−t)를 거꾸로 풀어서 계산한다.
+  const AUTO_CORRECT_STRENGTH = 0.5; // 완전 보정 목표까지 절반만 간다
+  const AUTO_CORRECT_LIMIT = 30; // 슬라이더 값 상한(±)
+
+  function computeAutoCorrection(pixels) {
+    const data = pixels.data;
+    const pixelCount = data.length / 4;
+    const stride = Math.max(1, Math.floor(pixelCount / 250000)) * 4; // 큰 사진은 일부 픽셀만 본다
+    const histogram = new Uint32Array(256);
+    let samples = 0, sumR = 0, sumB = 0, toneSamples = 0;
+    for (let i = 0; i < data.length; i += stride) {
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const luma = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
+      histogram[luma]++;
+      samples++;
+      // 색온도는 너무 어둡거나 하얗게 날아간 픽셀을 빼고 본다
+      if (luma >= 16 && luma <= 240) {
+        sumR += r;
+        sumB += b;
+        toneSamples++;
+      }
+    }
+
+    // 하위·상위 1% 밝기
+    const percentile = (ratio) => {
+      const target = samples * ratio;
+      let count = 0;
+      for (let v = 0; v < 256; v++) {
+        count += histogram[v];
+        if (count >= target) return v;
+      }
+      return 255;
+    };
+    const lo = percentile(0.01);
+    const hi = percentile(0.99);
+
+    // 목표 범위: 지금 범위와 완전 보정 범위(4~251)의 중간
+    const s = AUTO_CORRECT_STRENGTH;
+    const targetLo = lo + (4 - lo) * s;
+    const targetHi = hi + (251 - hi) * s;
+    const clampValue = (v) => Math.max(-AUTO_CORRECT_LIMIT, Math.min(AUTO_CORRECT_LIMIT, Math.round(v)));
+
+    // 대비: 배율 F = 259(c+255) / (255(259−c))를 c에 대해 푼다. 밝기 차이가 거의 없는 사진은 대비를 건드리지 않는다.
+    let contrastValue = 0;
+    if (hi - lo >= 8) {
+      const wantedFactor = (targetHi - targetLo) / (hi - lo);
+      contrastValue = clampValue((66045 * (wantedFactor - 1)) / (259 + 255 * wantedFactor));
+    }
+    const factor = (259 * (contrastValue + 255)) / (255 * (259 - contrastValue));
+
+    // 밝기: 범위의 가운데가 목표 범위의 가운데로 가도록 (상한에 걸려도 가운데는 맞춘다)
+    const offset = ((targetLo + targetHi) / 2 - 128) / factor + 128 - (lo + hi) / 2;
+    const brightnessValue = clampValue(offset / 2.55);
+
+    // 색온도: 보정 뒤 빨강 평균과 파랑 평균이 같아지는 쪽으로 절반만
+    let temperatureValue = 0;
+    if (toneSamples > 0) {
+      const diff = factor * (sumR - sumB) / toneSamples;
+      temperatureValue = clampValue((-diff / 2 / 0.8) * s);
+    }
+
+    return { brightness: brightnessValue, contrast: contrastValue, temperature: temperatureValue };
+  }
+
+  btnAutoCorrect.addEventListener('click', () => {
+    if (currentIndex === -1) return;
+    const next = computeAutoCorrection(images[currentIndex].originalPixels);
+    const targets = { brightness, contrast, temperature };
+    // 항상 원본에서 다시 계산해 덮어쓰므로, 같은 값이면 더 할 일이 없다
+    if (Object.keys(targets).every((id) => Number(targets[id].value) === next[id])) {
+      showToast('더 보정할 부분이 없습니다.');
+      return;
+    }
+
+    saveSnapshot('light');
+    Object.keys(targets).forEach((id) => {
+      targets[id].value = String(next[id]);
+      updateValueDisplay(targets[id]);
+      targets[id].dispatchEvent(new Event('sliderstepperchange'));
+    });
+    // 슬라이더를 손으로 만질 때처럼 프리셋 선택은 풀고 필름 톤은 남긴다
+    if (activePresetId) clearPresetState();
+    saveCurrentSettings();
+    scheduleApply();
   });
 
   // ===== Undo 시스템 =====
