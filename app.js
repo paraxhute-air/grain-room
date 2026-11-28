@@ -3670,6 +3670,14 @@
       else if (pos === 'top-right') { x = w - margin - padding; y = margin + padding; textAlign = 'right'; textBaseline = 'top'; }
       else if (pos === 'bottom-left') { x = margin + padding; y = h - margin - padding; textAlign = 'left'; textBaseline = 'bottom'; }
       else { x = w - margin - padding; y = h - margin - padding; textAlign = 'right'; textBaseline = 'bottom'; }
+      // 가로일 때 위아래는 글자 칸이 아니라 실제 숫자 모양의 끝에서 여백을 잰다.
+      // 글자 칸에는 숫자에 없는 아래·위 빈 공간이 있어서, 칸 기준이면 옆보다 위아래 여백이 넓어 보였다.
+      // 여기서는 사진 끝 선에 붙여 두고, 글꼴을 정한 뒤 실제 글자 크기를 재서 옮긴다.
+      const isTop = pos === 'top-left' || pos === 'top-right';
+      if (!isVertical) {
+        y = isTop ? padding : h - padding;
+        textBaseline = 'alphabetic';
+      }
 
       ctx.translate(x, y);
       if (isVertical) {
@@ -3686,6 +3694,15 @@
       ctx.textAlign = textAlign;
       ctx.textBaseline = textBaseline;
 
+      // 글꼴을 정한 다음 부른다: 가로일 때 실제 숫자 끝이 사진 끝에서 dateEdgeMargin만큼 떨어지게 옮긴다
+      const dateEdgeMargin = Math.round(40 * scale);
+      const alignDateToEdge = (extra = 0) => {
+        if (isVertical) return;
+        const m = ctx.measureText(dateText);
+        if (isTop) ctx.translate(0, dateEdgeMargin + m.actualBoundingBoxAscent + extra);
+        else ctx.translate(0, -(dateEdgeMargin + m.actualBoundingBoxDescent + extra));
+      };
+
       if (overlayData.dateStyle === 'retro3') {
         // 레트로 3 (구 디지털): Noto Sans KR + 외곽선
         const vintageSize = Math.round(baseFontSize * 0.9);
@@ -3694,6 +3711,7 @@
         
         ctx.strokeStyle = '#3e2723'; 
         ctx.lineWidth = Math.max(1, 3 * scale);
+        alignDateToEdge(ctx.lineWidth / 2); // 외곽선 두께만큼 더 띄운다
         ctx.lineJoin = 'round';
         ctx.miterLimit = 2;
         ctx.strokeText(dateText, 0, 0);
@@ -3712,6 +3730,7 @@
             ctx.font = `italic 400 ${baseFontSize}px 'Digital-7 Mono', 'Noto Sans KR', sans-serif`;
             if ('letterSpacing' in ctx) ctx.letterSpacing = `${0.05}em`;
         }
+        alignDateToEdge();
         ctx.fillStyle = overlayData.dateColor;
         
         // 1. Core Halation (Broad soft glow) - Reduced
