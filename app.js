@@ -63,6 +63,7 @@
   const purpleShadow = document.getElementById('purpleShadow');
   const pinkViolet = document.getElementById('pinkViolet');
   const vivid = document.getElementById('vivid');
+  const negative = document.getElementById('negative');
   const blendModeGroup = document.getElementById('blendMode');
   const grainPresetGroup = document.getElementById('grainPresets');
 
@@ -127,6 +128,7 @@
     purpleShadow: document.getElementById('purpleShadowVal'),
     pinkViolet: document.getElementById('pinkVioletVal'),
     vivid: document.getElementById('vividVal'),
+    negative: document.getElementById('negativeVal'),
     greenTone: document.getElementById('greenToneVal'),
     colorDensity: document.getElementById('colorDensityVal'),
     filmSoftness: document.getElementById('filmSoftnessVal'),
@@ -303,7 +305,7 @@
     brightness: 0, contrast: 0, saturation: 0, temperature: 0,
     brilliance: 0, vibrance: 0,
     sepia: 0, vignette: 0, fade: 0,
-    highlightRolloff: 0, splitTone: 0, splitToneStyle: 'teal-orange', purpleShadow: 0, pinkViolet: 0, greenTone: 0, colorDensity: 0, vivid: 0,
+    highlightRolloff: 0, splitTone: 0, splitToneStyle: 'teal-orange', purpleShadow: 0, pinkViolet: 0, greenTone: 0, colorDensity: 0, vivid: 0, negative: 0,
     filmSoftness: 0, bloom: 0, halation: 0,
     cyan: 0, magenta: 0, yellow: 0, key: 0,
     ...DEFAULT_TONE,
@@ -1050,6 +1052,7 @@
       purpleShadow: parseInt(purpleShadow.value),
       pinkViolet: parseInt(pinkViolet.value),
       vivid: parseInt(vivid.value),
+      negative: parseInt(negative.value),
       greenTone: parseInt(greenTone.value),
       colorDensity: parseInt(colorDensity.value),
       filmSoftness: parseInt(filmSoftness.value),
@@ -1092,6 +1095,7 @@
     purpleShadow.value = s.purpleShadow || 0;
     pinkViolet.value = s.pinkViolet || 0;
     vivid.value = s.vivid || 0;
+    negative.value = s.negative || 0;
     greenTone.value = s.greenTone || 0;
     colorDensity.value = s.colorDensity || 0;
     filmSoftness.value = s.filmSoftness || 0;
@@ -1124,7 +1128,7 @@
   // ===== Controls Event Listeners =====
   const sliders = [
     grainIntensity, grainSize, grainColor, grainDistribution, brightness, contrast, saturation, temperature,
-    brilliance, vibrance, highlightRolloff, splitTone, purpleShadow, pinkViolet, greenTone, colorDensity, vivid, filmSoftness, bloom, halation, 
+    brilliance, vibrance, highlightRolloff, splitTone, purpleShadow, pinkViolet, greenTone, colorDensity, vivid, negative, filmSoftness, bloom, halation, 
     sepia, vignette, fade, cyan, magenta, yellow, key
   ];
 
@@ -1246,6 +1250,7 @@
       purpleShadow: Number(purpleShadow.value),
       pinkViolet: Number(pinkViolet.value),
       vivid: Number(vivid.value),
+      negative: Number(negative.value),
       greenTone: Number(greenTone.value),
       colorDensity: Number(colorDensity.value),
       filmSoftness: Number(filmSoftness.value),
@@ -3078,6 +3083,7 @@
       purple: num('purpleShadow'),
       pink: num('pinkViolet'),
       vivid: num('vivid'),
+      negative: num('negative'),
       greenTone: num('greenTone'),
       density: num('colorDensity'),
       softness: num('filmSoftness'),
@@ -3119,6 +3125,26 @@
       table[i] = 0.2 * amount * (l - 0.5) * 4 * l * (1 - l) * 255;
     }
     vividTableCache = { amount, table };
+    return table;
+  }
+
+  // 네거티브 밝기별 RGB 표: S자 대비(비비드의 75%) + 밝은 곳(70%~) 최대 −10,
+  // 그림자 청록(R−8 G+2 B+8)·밝은 곳 크림(R+8 G+5 B−6). 스플릿 톤과 같은 밝기 가중치.
+  let negativeTableCache = { amount: -1, table: null };
+  function getNegativeTable(amount) {
+    if (negativeTableCache.amount === amount) return negativeTableCache.table;
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const { shadowW, highW } = getToneWeights();
+    const table = new Float32Array(256 * 3);
+    for (let i = 0; i < 256; i++) {
+      const l = i / 255;
+      const tone = amount * (0.15 * (l - 0.5) * 4 * l * (1 - l) * 255 - 10 * smooth(0.7, 1.0, l));
+      const sw = shadowW[i] * amount, hw = highW[i] * amount;
+      table[i * 3] = tone - 8 * sw + 8 * hw;
+      table[i * 3 + 1] = tone + 2 * sw + 5 * hw;
+      table[i * 3 + 2] = tone + 8 * sw - 6 * hw;
+    }
+    negativeTableCache = { amount, table };
     return table;
   }
 
@@ -3453,7 +3479,12 @@
 
     // 필름 색 준비
     const filmColorActive = fx.rolloff > 0 || fx.splitTone > 0 || fx.greenTone !== 0 || fx.density > 0
-      || fx.purple > 0 || fx.pink > 0 || fx.vivid > 0;
+      || fx.purple > 0 || fx.pink > 0 || fx.vivid > 0 || fx.negative > 0;
+    const negativeTable = fx.negative > 0 ? getNegativeTable(fx.negative) : null;
+    const fxNegative = fx.negative;
+    // 네거티브: 초록은 청록·올리브 쪽으로 +20°, 빨강은 자주 쪽으로 −10° (세기에 비례)
+    const negGreenMatrix = fx.negative > 0 ? getHueRotateMatrix(20 * fx.negative) : null;
+    const negRedMatrix = fx.negative > 0 ? getHueRotateMatrix(-10 * fx.negative) : null;
     const vividTable = fx.vivid > 0 ? getVividTable(fx.vivid) : null;
     const fxVivid = fx.vivid;
     const purpleTable = fx.purple > 0 || fx.pink > 0 ? getPurpleTable(fx.purple, fx.pink) : null;
@@ -3642,6 +3673,43 @@
               g = (gray + k * (g - gray)) * deepen;
               b = (gray + k * (b - gray)) * deepen;
             }
+          }
+        }
+        // 네거티브: 단단한 명암 + 그림자 청록·밝은 곳 크림 → 전체 채도 낮춤 → 초록·빨강 색상 이동
+        if (negativeTable) {
+          let li = (0.2126 * r + 0.7152 * g + 0.0722 * b) | 0;
+          if (li < 0) li = 0; else if (li > 255) li = 255;
+          const o = li * 3;
+          r += negativeTable[o]; g += negativeTable[o + 1]; b += negativeTable[o + 2];
+          const max = r > g ? (r > b ? r : b) : (g > b ? g : b);
+          const min = r < g ? (r < b ? r : b) : (g < b ? g : b);
+          const d = max - min;
+          let wr = 0, wg = 0;
+          if (d > 3) {
+            let hue;
+            if (max === r) { hue = 60 * ((g - b) / d); if (hue < 0) hue += 360; }
+            else if (max === g) hue = 60 * ((b - r) / d) + 120;
+            else hue = 60 * ((r - g) / d) + 240;
+            const redDist = Math.min(Math.abs(hue - 355), 360 - Math.abs(hue - 355));
+            wr = Math.max(0, 1 - redDist / 25); wr = wr * wr * (3 - 2 * wr);
+            wg = Math.max(0, 1 - Math.abs(hue - 115) / 50); wg = wg * wg * (3 - 2 * wg);
+            const chromaW = d < 20 ? d / 20 : 1;
+            wr *= chromaW; wg *= chromaW;
+          }
+          // 채도: 전체 −25%, 초록은 −15% 더
+          const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          const k = 1 - fxNegative * (0.25 + 0.15 * wg);
+          r = gray + k * (r - gray); g = gray + k * (g - gray); b = gray + k * (b - gray);
+          if (wg > 0) {
+            const m = negGreenMatrix;
+            const nr = m[0] * r + m[1] * g + m[2] * b, ng = m[3] * r + m[4] * g + m[5] * b, nb = m[6] * r + m[7] * g + m[8] * b;
+            r += (nr - r) * wg; g += (ng - g) * wg; b += (nb - b) * wg;
+          }
+          if (wr > 0) {
+            const m = negRedMatrix;
+            const nr = m[0] * r + m[1] * g + m[2] * b, ng = m[3] * r + m[4] * g + m[5] * b, nb = m[6] * r + m[7] * g + m[8] * b;
+            const deepen = 1 - 0.06 * fxNegative * wr;
+            r = (r + (nr - r) * wr) * deepen; g = (g + (ng - g) * wr) * deepen; b = (b + (nb - b) * wr) * deepen;
           }
         }
         // 보라빛·핑크 보라: 밝기별로 정해 둔 색을 더한다 (보라빛은 그림자 쪽, 핑크 보라는 밝은 쪽)
