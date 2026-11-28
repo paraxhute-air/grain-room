@@ -49,6 +49,8 @@
   const grainSize = document.getElementById('grainSize');
   const grainColor = document.getElementById('grainColor');
   const grainDistribution = document.getElementById('grainDistribution');
+  const brilliance = document.getElementById('brilliance');
+  const vibrance = document.getElementById('vibrance');
   const blendModeGroup = document.getElementById('blendMode');
 
   // Filter controls
@@ -105,6 +107,8 @@
     grainDistribution: document.getElementById('grainDistributionVal'),
     brightness: document.getElementById('brightnessVal'),
     contrast: document.getElementById('contrastVal'),
+    brilliance: document.getElementById('brillianceVal'),
+    vibrance: document.getElementById('vibranceVal'),
     saturation: document.getElementById('saturationVal'),
     temperature: document.getElementById('temperatureVal'),
     sepia: document.getElementById('sepiaVal'),
@@ -271,6 +275,7 @@
   const DEFAULT_SETTINGS = {
     grainIntensity: 30, grainSize: 2, grainColor: 0, grainDistribution: 0, blendMode: 'overlay',
     brightness: 0, contrast: 0, saturation: 0, temperature: 0,
+    brilliance: 0, vibrance: 0,
     sepia: 0, vignette: 0, fade: 0,
     cyan: 0, magenta: 0, yellow: 0, key: 0,
     ...DEFAULT_TONE,
@@ -969,6 +974,8 @@
       contrast: parseInt(contrast.value),
       saturation: parseInt(saturation.value),
       temperature: parseInt(temperature.value),
+      brilliance: parseInt(brilliance.value),
+      vibrance: parseInt(vibrance.value),
       sepia: parseInt(sepia.value),
       vignette: parseInt(vignette.value),
       fade: parseInt(fade.value),
@@ -998,6 +1005,8 @@
     contrast.value = s.contrast;
     saturation.value = s.saturation;
     temperature.value = s.temperature;
+    brilliance.value = s.brilliance || 0;
+    vibrance.value = s.vibrance || 0;
     sepia.value = s.sepia;
     vignette.value = s.vignette;
     fade.value = s.fade;
@@ -1022,7 +1031,8 @@
 
   // ===== Controls Event Listeners =====
   const sliders = [
-    grainIntensity, grainSize, grainColor, grainDistribution, brightness, contrast, saturation, temperature, 
+    grainIntensity, grainSize, grainColor, grainDistribution, brightness, contrast, saturation, temperature,
+    brilliance, vibrance, 
     sepia, vignette, fade, cyan, magenta, yellow, key
   ];
 
@@ -1093,7 +1103,7 @@
     slider.addEventListener('input', () => {
       snapshotBeforeSliderEdit();
       if (activePresetId) clearPresetState();
-      if (slider === brightness || slider === contrast || slider === temperature) clearAutoCorrectState();
+      if (Object.values(autoCorrectTargets).includes(slider)) clearAutoCorrectState();
       updateValueDisplay(slider);
       saveCurrentSettings(); // Save live
       scheduleApply();
@@ -1133,6 +1143,8 @@
       contrast: Number(contrast.value),
       saturation: Number(saturation.value),
       temperature: Number(temperature.value),
+      brilliance: Number(brilliance.value),
+      vibrance: Number(vibrance.value),
       sepia: Number(sepia.value),
       vignette: Number(vignette.value),
       fade: Number(fade.value),
@@ -1270,7 +1282,7 @@
     const pixelCount = data.length / 4;
     const stride = Math.max(1, Math.floor(pixelCount / 250000)) * 4; // 큰 사진은 일부 픽셀만 본다
     const histogram = new Uint32Array(256);
-    let samples = 0, sumR = 0, sumB = 0, toneSamples = 0;
+    let samples = 0, sumR = 0, sumB = 0, sumChroma = 0, toneSamples = 0;
     for (let i = 0; i < data.length; i += stride) {
       const r = data[i], g = data[i + 1], b = data[i + 2];
       const luma = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
@@ -1280,6 +1292,7 @@
       if (luma >= 16 && luma <= 240) {
         sumR += r;
         sumB += b;
+        sumChroma += Math.max(r, g, b) - Math.min(r, g, b);
         toneSamples++;
       }
     }
@@ -1322,14 +1335,40 @@
       temperatureValue = clampValue((-diff / 2 / 0.8) * s);
     }
 
-    return { brightness: brightnessValue, contrast: contrastValue, temperature: temperatureValue };
+    // 휘도: 밝기·대비를 보정한 뒤에도 그림자(20% 미만)·하이라이트(85% 초과)가 많을수록 디테일을 더 살린다.
+    // 그런 곳이 거의 없는 사진에도 기본으로 조금은 넣는다.
+    let edgeCount = 0;
+    for (let v = 0; v < 256; v++) {
+      const mapped = factor * (v + brightnessValue * 2.55 - 128) + 128;
+      if (mapped < 51 || mapped > 217) edgeCount += histogram[v];
+    }
+    const edgeRatio = samples > 0 ? edgeCount / samples : 0;
+    const brillianceValue = Math.max(0, clampValue((20 + 150 * edgeRatio) * s));
+
+    // 생동감: 보정 뒤 평균 색 진하기가 옅을수록 올린다. 흑백에 가까운 사진은 건드리지 않는다.
+    let vibranceValue = 0;
+    if (toneSamples > 0) {
+      const meanChroma = factor * sumChroma / toneSamples;
+      if (meanChroma >= 4) {
+        vibranceValue = Math.max(0, clampValue(Math.max(0, (64 - meanChroma) / 64) * 80 * s));
+      }
+    }
+
+    return {
+      brightness: brightnessValue,
+      contrast: contrastValue,
+      temperature: temperatureValue,
+      brilliance: brillianceValue,
+      vibrance: vibranceValue
+    };
   }
 
-  const autoCorrectTargets = { brightness, contrast, temperature };
+  const autoCorrectTargets = { brightness, contrast, temperature, brilliance, vibrance };
 
   function setAutoCorrectSliders(values) {
     Object.keys(autoCorrectTargets).forEach((id) => {
-      autoCorrectTargets[id].value = String(values[id]);
+      // 예전에 저장된 취소 기준에는 휘도·생동감이 없으므로 0으로 본다
+      autoCorrectTargets[id].value = String(values[id] ?? 0);
       updateValueDisplay(autoCorrectTargets[id]);
       autoCorrectTargets[id].dispatchEvent(new Event('sliderstepperchange'));
     });
@@ -1343,10 +1382,10 @@
     btnAutoCorrect.querySelector('.auto-correct-label').textContent = applied ? '자동 보정 취소' : '자동 보정';
     btnAutoCorrect.title = applied
       ? '자동 보정 전 상태로 되돌리기'
-      : '사진에 맞춰 밝기·대비·색온도 자동 보정';
+      : '사진에 맞춰 밝기·대비·휘도·색온도·생동감 자동 보정';
   }
 
-  // 밝기·대비·색온도를 손으로 바꾸거나 프리셋을 고르면 "취소"할 기준이 사라진다
+  // 자동 보정이 바꾸는 값을 손으로 바꾸거나 프리셋을 고르면 "취소"할 기준이 사라진다
   function clearAutoCorrectState() {
     if (currentIndex === -1 || !images[currentIndex].settings?.autoCorrectBase) return;
     delete images[currentIndex].settings.autoCorrectBase;
@@ -1357,7 +1396,7 @@
     if (currentIndex === -1) return;
     const imgData = images[currentIndex];
 
-    // 취소: 보정 직전의 밝기·대비·색온도와 프리셋 상태로 되돌린다
+    // 취소: 보정 직전의 슬라이더 값과 프리셋 상태로 되돌린다
     const base = imgData.settings.autoCorrectBase;
     if (base) {
       saveSnapshot('light');
@@ -1378,9 +1417,7 @@
 
     saveSnapshot('light');
     imgData.settings.autoCorrectBase = {
-      brightness: Number(brightness.value),
-      contrast: Number(contrast.value),
-      temperature: Number(temperature.value),
+      ...Object.fromEntries(Object.keys(autoCorrectTargets).map((id) => [id, Number(autoCorrectTargets[id].value)])),
       presetId: activePresetId,
       presetStrength: activePresetId ? Number(presetStrength.value) : null,
       presetBaseSettings: activePresetId ? { ...presetBaseSettings } : null
@@ -2807,6 +2844,22 @@
     return curve;
   }
 
+  // 휘도 곡선: 그림자 봉우리(밝기 25%)는 올리고 하이라이트 봉우리(75%)는 누른다.
+  // 0과 255 끝점은 0이라 검정·흰색은 그대로이고, 중간 밝기는 거의 그대로다.
+  let brillianceTableCache = { amount: -1, table: null };
+  function getBrillianceTable(amount) {
+    if (brillianceTableCache.amount === amount) return brillianceTableCache.table;
+    const table = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const l = i / 255;
+      const shadow = 9.48 * l * (1 - l) ** 3; // 최대 1 (l = 0.25)
+      const highlight = 9.48 * l ** 3 * (1 - l); // 최대 1 (l = 0.75)
+      table[i] = amount * (0.18 * shadow - 0.15 * highlight) * 255;
+    }
+    brillianceTableCache = { amount, table };
+    return table;
+  }
+
   function renderImageToContext(targetCtx, imgData, w, h, isExport = false, overlayData = null) {
     // 0. Bypass Mode (only for main canvas interaction, not export)
     if (isBypassMode && !isExport) {
@@ -2825,13 +2878,15 @@
     const s = imgData.settings || DEFAULT_SETTINGS;
 
     // If exporting, use stored settings strictly. If live editing, use DOM values (which reflect current slider state).
-    let bri, con, sat, temp, sep, fad, gIntensity, gSize, gColor, gDist, vigAmount, adjC, adjM, adjY, adjK;
+    let bri, con, sat, temp, brl, vib, sep, fad, gIntensity, gSize, gColor, gDist, vigAmount, adjC, adjM, adjY, adjK;
 
     if (isExport) {
         bri = parseInt(s.brightness); 
         con = parseInt(s.contrast);
         sat = parseInt(s.saturation);
         temp = parseInt(s.temperature);
+        brl = (parseInt(s.brilliance) || 0) / 100;
+        vib = (parseInt(s.vibrance) || 0) / 100;
         sep = parseInt(s.sepia) / 100;
         fad = parseInt(s.fade) / 100;
         gIntensity = parseInt(s.grainIntensity) / 100;
@@ -2848,6 +2903,8 @@
         con = parseInt(contrast.value);
         sat = parseInt(saturation.value);
         temp = parseInt(temperature.value);
+        brl = parseInt(brilliance.value) / 100;
+        vib = parseInt(vibrance.value) / 100;
         sep = parseInt(sepia.value) / 100;
         fad = parseInt(fade.value) / 100;
         gIntensity = parseInt(grainIntensity.value) / 100;
@@ -2863,6 +2920,9 @@
 
     // Contrast factor
     const contrastFactor = (259 * (con + 255)) / (255 * (259 - con));
+
+    // 휘도: 밝기별로 더할 양 (그림자는 올리고 하이라이트는 누른다)
+    const brillianceTable = brl > 0 ? getBrillianceTable(brl) : null;
 
     // Film tone (preset-only): split toning weights + per-channel curves
     const tone = isExport ? pickTone(s) : currentTone;
@@ -2887,6 +2947,16 @@
       g = contrastFactor * (g - 128) + 128;
       b = contrastFactor * (b - 128) + 128;
 
+      // 2.5 휘도: 세 채널에 같은 양을 더해 색은 그대로 두고 명암만 바꾼다
+      if (brillianceTable) {
+        let li = (0.2126 * r + 0.7152 * g + 0.0722 * b) | 0;
+        if (li < 0) li = 0; else if (li > 255) li = 255;
+        const add = brillianceTable[li];
+        r += add;
+        g += add;
+        b += add;
+      }
+
       // 3. Temperature
       if (temp !== 0) {
         const t = temp * 0.8;
@@ -2901,6 +2971,25 @@
         r = gray + s * (r - gray);
         g = gray + s * (g - gray);
         b = gray + s * (b - gray);
+      }
+
+      // 4.5 생동감: 채도와 같은 계산이지만 옅은 색일수록 많이, 피부색은 절반만 바꾼다
+      if (vib !== 0) {
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const chroma = Math.min(1, Math.max(0, (max - min) / 255));
+        let amount = vib * (1 - chroma);
+        if (r > g && g > b) {
+          // 주황 계열(피부색)일수록 1에 가깝다
+          const hueRatio = (g - b) / (r - b);
+          const skin = Math.max(0, 1 - Math.abs(hueRatio - 0.5) * 4);
+          amount *= 1 - 0.5 * skin;
+        }
+        const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        const k = 1 + amount;
+        r = gray + k * (r - gray);
+        g = gray + k * (g - gray);
+        b = gray + k * (b - gray);
       }
 
       // 5. Sepia

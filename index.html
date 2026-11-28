@@ -262,7 +262,7 @@
               <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
             </h3>
             <div class="control-group">
-              <button type="button" id="btnAutoCorrect" class="btn btn-ghost btn-full btn-auto-correct" title="사진에 맞춰 밝기·대비·색온도 자동 보정" aria-pressed="false">
+              <button type="button" id="btnAutoCorrect" class="btn btn-ghost btn-full btn-auto-correct" title="사진에 맞춰 밝기·대비·휘도·색온도·생동감 자동 보정" aria-pressed="false">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
                 <span class="auto-correct-label">자동 보정</span>
               </button>
@@ -281,12 +281,26 @@
               </label>
               <input type="range" id="contrast" min="-100" max="100" value="0" class="slider">
             </div>
+            <div class="control-group" title="어두운 곳은 밝히고 밝은 곳은 눌러서 디테일을 살립니다">
+              <label>
+                <span class="label-text">휘도</span>
+                <span class="label-value" id="brillianceVal">0</span>
+              </label>
+              <input type="range" id="brilliance" min="0" max="100" value="0" class="slider">
+            </div>
             <div class="control-group">
               <label>
                 <span class="label-text">채도</span>
                 <span class="label-value" id="saturationVal">0</span>
               </label>
               <input type="range" id="saturation" min="-100" max="100" value="0" class="slider">
+            </div>
+            <div class="control-group" title="옅은 색일수록 많이 바뀌고 피부색은 덜 바뀝니다">
+              <label>
+                <span class="label-text">생동감</span>
+                <span class="label-value" id="vibranceVal">0</span>
+              </label>
+              <input type="range" id="vibrance" min="-100" max="100" value="0" class="slider">
             </div>
             <div class="control-group">
               <label>
