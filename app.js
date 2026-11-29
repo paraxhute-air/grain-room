@@ -3133,6 +3133,23 @@
     return toneWeightsCache;
   }
 
+  // 스플릿 톤 전용 밝기 가중치. 공용 가중치(그림자 ~55%까지, 밝은 곳 68%부터)는 중간 톤을 비워 둬서
+  // 실제 사진에서 약해 보였다. 그림자 색은 65%까지, 밝은 곳 색은 40%부터 들어오게 넓혀 중간 톤까지 물들인다.
+  let splitToneWeightsCache = null;
+  function getSplitToneWeights() {
+    if (splitToneWeightsCache) return splitToneWeightsCache;
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const shadowW = new Float32Array(256);
+    const highW = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const l = i / 255;
+      shadowW[i] = 1 - smooth(0.15, 0.65, l);
+      highW[i] = smooth(0.4, 0.85, l);
+    }
+    splitToneWeightsCache = { shadowW, highW };
+    return splitToneWeightsCache;
+  }
+
   // Per-luma RGB offsets (split toning pre-multiplied by the brightness weights) and
   // per-channel curves, cached per tone so a render does only table lookups per pixel.
   let toneTablesCache = { key: '', tables: null };
@@ -3282,6 +3299,27 @@
       table[i * 3 + 2] = 18 * pw + 12 * kw;
     }
     purpleTableCache = { key, table };
+    return table;
+  }
+
+  // 녹색 톤 전체 빛 밝기별 RGB 표. 값 ±100일 때 더하는 양:
+  // + 청록 녹색 R−10 G+14 B+2 / − 노란 녹색 R+2 G+14 B−12
+  // 검정 근처(0~20%)는 서서히 들어오고, 85% 이상은 30%까지 줄여 흰색을 깨끗하게 둔다
+  let greenTintCache = { amount: 0, table: null };
+  function getGreenTintTable(amount) {
+    if (greenTintCache.amount === amount) return greenTintCache.table;
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const [cr, cg, cb] = amount > 0 ? [-10, 14, 2] : [2, 14, -12];
+    const a = Math.abs(amount);
+    const table = new Float32Array(256 * 3);
+    for (let i = 0; i < 256; i++) {
+      const l = i / 255;
+      const w = a * smooth(0, 0.2, l) * (1 - 0.7 * smooth(0.85, 1.0, l));
+      table[i * 3] = cr * w;
+      table[i * 3 + 1] = cg * w;
+      table[i * 3 + 2] = cb * w;
+    }
+    greenTintCache = { amount, table };
     return table;
   }
 
@@ -3690,15 +3728,19 @@
     const purpleTable = fx.purple > 0 || fx.pink > 0 ? getPurpleTable(fx.purple, fx.pink) : null;
     const rolloffTable = fx.rolloff > 0 ? getRolloffTable(fx.rolloff) : null;
     const splitColors = SPLIT_TONE_STYLES[fx.splitToneStyle] || SPLIT_TONE_STYLES['teal-orange'];
-    const splitWeights = fx.splitTone > 0 ? getToneWeights() : null;
+    const splitWeights = fx.splitTone > 0 ? getSplitToneWeights() : null;
     // 녹색 톤: 최대 45° 돌리고, 청록 쪽(+)은 최대 12% 어둡게, 노란 쪽(−)은 최대 6% 밝게
     // 녹색 톤(두 번째 조정, 사용자: 아직 미미하다): 최대 65° 돌리고,
     // 청록 쪽(+)은 최대 20% 어둡게, 노란 쪽(−)은 최대 10% 밝게, 둘 다 초록 채도 +20%
     const greenMatrix = fx.greenTone !== 0 ? getHueRotateMatrix(fx.greenTone * 65) : null;
     const greenToneLight = fx.greenTone > 0 ? -0.2 * fx.greenTone : -0.1 * fx.greenTone;
     const greenToneSat = 0.2 * Math.abs(fx.greenTone);
+    // 녹색 톤(세 번째 조정, 사용자: 보라빛처럼 사진 전체에서 녹색 느낌이 나게): 밝기별 녹색 빛도 입힌다
+    const greenTintTable = fx.greenTone !== 0 ? getGreenTintTable(fx.greenTone) : null;
     // 반복문 안에서 객체를 찾지 않도록 지역 변수로 꺼내 둔다
-    const fxDensity = fx.density, fxSplit = fx.splitTone;
+    // 스플릿 톤(사용자: 100이 약하다): 세기를 s·(1+s)로 키운다. 50이면 0.75배, 100이면 2배로
+    // 낮은 값은 크게 안 바뀌고 끝으로 갈수록 드라마틱해진다.
+    const fxDensity = fx.density, fxSplit = fx.splitTone * (1 + fx.splitTone);
     const splitSR = splitColors.shadow[0], splitSG = splitColors.shadow[1], splitSB = splitColors.shadow[2];
     const splitHR = splitColors.highlight[0], splitHG = splitColors.highlight[1], splitHB = splitColors.highlight[2];
     const splitShadowW = splitWeights ? splitWeights.shadowW : null, splitHighW = splitWeights ? splitWeights.highW : null;
@@ -3849,6 +3891,13 @@
               b = (gray + ks * (b - gray)) * tone;
             }
           }
+        }
+        // 녹색 톤 전체 빛: 색상과 상관없이 모든 픽셀에 밝기별로 녹색을 더한다 (흰색은 거의 그대로)
+        if (greenTintTable) {
+          let li = (0.2126 * r + 0.7152 * g + 0.0722 * b) | 0;
+          if (li < 0) li = 0; else if (li > 255) li = 255;
+          const o = li * 3;
+          r += greenTintTable[o]; g += greenTintTable[o + 1]; b += greenTintTable[o + 2];
         }
         // 비비드: 중간 톤 S자 대비 + 빨강·초록만 진하고 짙게 (피부색은 빨강 범위 밖이라 거의 그대로)
         if (vividTable) {
