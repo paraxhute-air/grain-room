@@ -1368,7 +1368,9 @@
   // ===== 그레인 감도 버튼 =====
   // 감도가 높을수록 입자가 크고 색 얼룩이 많다. 고운 쪽일수록 밝은 곳을 깨끗하게 둔다(분포↑).
   // 블렌드 모드는 바꾸지 않는다: 오버레이·멀티플라이·스크린 어느 쪽에서든 같은 값으로 쓴다.
+  // 없음: 그레인을 끈다. 크기는 1이 가장 작은 값이라 0 대신 1로 둔다.
   const GRAIN_PRESETS = {
+    none: { grainIntensity: 0, grainSize: 1, grainColor: 0, grainDistribution: 0 },
     '300': { grainIntensity: 28, grainSize: 1, grainColor: 18, grainDistribution: 55 },
     '600': { grainIntensity: 36, grainSize: 2, grainColor: 28, grainDistribution: 45 },
     '1200': { grainIntensity: 46, grainSize: 2, grainColor: 38, grainDistribution: 35 },
@@ -1376,10 +1378,14 @@
   const GRAIN_PRESET_SLIDERS = [grainIntensity, grainSize, grainColor, grainDistribution];
 
   // 지금 그레인 값이 어떤 버튼과 정확히 같을 때만 그 버튼을 선택 표시한다 (블렌드 모드는 상관없음)
+  // 강도가 0이면 다른 값과 상관없이 그레인이 꺼진 상태라 "없음"을 표시한다
   function updateGrainPresetButtons() {
+    const grainOff = Number(grainIntensity.value) === 0;
     grainPresetGroup.querySelectorAll('.btn-option').forEach((b) => {
-      const preset = GRAIN_PRESETS[b.dataset.grainPreset];
-      b.classList.toggle('active', GRAIN_PRESET_SLIDERS.every((el) => Number(el.value) === preset[el.id]));
+      const key = b.dataset.grainPreset;
+      const preset = GRAIN_PRESETS[key];
+      b.classList.toggle('active', key === 'none' ? grainOff
+        : GRAIN_PRESET_SLIDERS.every((el) => Number(el.value) === preset[el.id]));
     });
   }
 
