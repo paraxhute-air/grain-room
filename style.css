@@ -574,6 +574,20 @@ body.light-mode .logo svg {
   transition: transform 0.2s ease;
 }
 
+/* 아웃포커스 슬라이더를 누르는 동안 선명하게 남는 범위를 보여 주는 점선 (그림에는 들어가지 않는다) */
+.focus-guide {
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.focus-guide.is-visible {
+  opacity: 1;
+  transition: none;
+}
+
 body.light-mode .canvas-wrapper canvas {
   box-shadow: 12px 12px 24px rgba(0, 0, 0, 0.1);
 }

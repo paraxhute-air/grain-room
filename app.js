@@ -1418,6 +1418,60 @@
     scheduleApply();
   });
 
+  // 아웃포커스 슬라이더(또는 옆 화살표)를 누르고 있는 동안 선명하게 남는 범위를 점선으로 보여 준다.
+  // 그림이 아니라 캔버스 위에 겹친 SVG라 저장 파일에는 들어가지 않는다.
+  const focusGuide = document.getElementById('focusGuide');
+  const FOCUS_GUIDE_SLIDERS = [focusBlur, focusRange, focusX, focusY];
+  let focusGuideActive = false;
+  function updateFocusGuide() {
+    // 손을 뗀 뒤에도 화살표로 바뀐 값을 점선이 사라지는 동안 반영하도록 모양은 늘 다시 그린다
+    if (currentIndex === -1) { focusGuide.classList.remove('is-visible'); return; }
+    const rect = canvas.getBoundingClientRect();
+    const wrapRect = canvasWrapper.getBoundingClientRect();
+    const w = canvas.width, h = canvas.height;
+    const k = rect.width / w; // 캔버스 픽셀 → 화면 픽셀
+    // 액자가 있으면 사진이 안쪽 상자로 줄어든다 (renderImageToContext와 같은 계산)
+    const pad = getFramePadding(images[currentIndex].settings || DEFAULT_SETTINGS, w, h);
+    const fit = Math.min((w - pad * 2) / w, (h - pad * 2) / h);
+    const pw = w * fit * k, ph = h * fit * k;
+    const px = (rect.width - pw) / 2, py = (rect.height - ph) / 2;
+    // applyFocusBlur에서 흐림이 시작되는 경계(edge0). 점선 안쪽은 원본 그대로 선명하다.
+    const range = Number(focusRange.value) / 100;
+    const cx = (Number(focusX.value) / 100) * pw, cy = (Number(focusY.value) / 100) * ph;
+    let shape;
+    if (currentFocusShape === 'tilt') {
+      const off = (0.03 + 0.3 * range) * ph;
+      shape = `<path d="M0 ${cy - off}H${pw}M0 ${cy + off}H${pw}"/>`;
+    } else {
+      const r = (0.05 + 0.6 * range) * (Math.hypot(pw, ph) / 2);
+      shape = `<circle cx="${cx}" cy="${cy}" r="${r}"/>`;
+    }
+    focusGuide.style.left = `${rect.left - wrapRect.left - canvasWrapper.clientLeft}px`;
+    focusGuide.style.top = `${rect.top - wrapRect.top - canvasWrapper.clientTop}px`;
+    focusGuide.style.width = `${rect.width}px`;
+    focusGuide.style.height = `${rect.height}px`;
+    // 밝은 사진·어두운 사진 모두에서 보이도록 어두운 선 위에 흰 점선을 겹친다
+    focusGuide.innerHTML = `<svg x="${px}" y="${py}" width="${pw}" height="${ph}" overflow="hidden" fill="none" stroke-dasharray="6 5">`
+      + `<g stroke="rgba(0,0,0,0.55)" stroke-width="3">${shape}</g>`
+      + `<g stroke="#fff" stroke-width="1.5">${shape}</g></svg>`;
+    focusGuide.classList.toggle('is-visible', focusGuideActive);
+  }
+  document.addEventListener('pointerdown', (e) => {
+    const group = e.target.closest?.('.control-group');
+    if (!group || !FOCUS_GUIDE_SLIDERS.some((sl) => group.contains(sl))) return;
+    if (e.target !== group.querySelector('input[type="range"]') && !e.target.closest('.slider-stepper-button')) return;
+    focusGuideActive = true;
+    updateFocusGuide();
+  }, true);
+  FOCUS_GUIDE_SLIDERS.forEach((sl) => sl.addEventListener('input', updateFocusGuide));
+  const hideFocusGuide = () => {
+    if (!focusGuideActive) return;
+    focusGuideActive = false;
+    updateFocusGuide();
+  };
+  window.addEventListener('pointerup', hideFocusGuide);
+  window.addEventListener('pointercancel', hideFocusGuide);
+
   // 스플릿 톤 색 조합
   splitToneStyleGroup.addEventListener('click', (e) => {
     const btn = e.target.closest('.btn-option');
