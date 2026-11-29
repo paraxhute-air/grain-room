@@ -530,137 +530,125 @@
   }
 
   // ===== Presets =====
-  // 밝기 값은 새 단위(예전 값 ÷ 0.6, 반올림)
+  // ===== 프리셋 =====
+  // 2차 개편(2026-11-29): 화면에 있는 조절 항목과 효과 섹션의 필름 효과(롤오프·스플릿 톤·녹색/푸른/보라/핑크 톤·
+  // 비비드·네거티브·블룸·할레이션)로 다시 만들었다. 적용한 뒤 모든 값을 화면에서 그대로 고칠 수 있다.
+  // 예외: Warm Mono의 세피아(숨긴 항목)는 그 룩의 핵심이라 남겼다.
+  // 여기 없는 값은 기본값(0)이 되므로, 예전 프리셋이 쓰던 CMYK·세피아·필름 톤 값은 적용할 때 걷힌다.
+  // 이미 편집해 둔 사진은 설정값이 따로 저장돼 있어서 이 표가 바뀌어도 결과가 바뀌지 않는다(강도 슬라이더를 다시 움직일 때만 새 값으로 섞인다).
+  // 밝기는 새 단위(±100 = 예전 ±60).
   const PRESETS = {
-    golden200: {
-      grainIntensity: 35, grainSize: 1, blendMode: 'overlay',
-      brightness: 8, contrast: 10, saturation: -10, temperature: 10,
-      sepia: 8, vignette: 20, fade: 5,
+    golden200: { // 따뜻한 일상 필름: 금빛 하이라이트, 부드러운 어깨
+      grainIntensity: 28, grainSize: 1, grainColor: 15, grainDistribution: 45, blendMode: 'overlay',
+      brightness: 6, contrast: 8, brilliance: 12, saturation: 0, temperature: 14, magenta: 3,
+      fade: 8, vignette: 14,
+      highlightRolloff: 35, splitTone: 18, splitToneStyle: 'blue-gold', vivid: 10, halation: 10,
     },
-    silverStreet: {
-      grainIntensity: 45, grainSize: 1, blendMode: 'overlay',
-      brightness: -8, contrast: 30, saturation: -100, temperature: 0,
-      sepia: 0, vignette: 40, fade: 0,
+    silverStreet: { // 단단한 흑백 거리 사진
+      grainIntensity: 40, grainSize: 1, grainColor: 0, grainDistribution: 20, blendMode: 'overlay',
+      brightness: -3, contrast: 30, brilliance: 15, saturation: -100,
+      vignette: 28, highlightRolloff: 20,
     },
-    vintageWarm: {
-      grainIntensity: 50, grainSize: 2, blendMode: 'multiply',
-      brightness: 17, contrast: -5, saturation: -30, temperature: 25,
-      sepia: 35, vignette: 30, fade: 15,
+    vintageWarm: { // 빛바랜 따뜻한 빈티지 (사용자 요청으로 예전 세기의 약 80%)
+      grainIntensity: 22, grainSize: 2, grainColor: 30, grainDistribution: 30, blendMode: 'multiply',
+      brightness: 10, contrast: -6, saturation: -28, temperature: 22,
+      fade: 22, vignette: 26,
+      highlightRolloff: 45, splitTone: 30, splitToneStyle: 'teal-cream', greenTone: -15, pinkViolet: 10, halation: 8,
     },
-    softFade: {
-      grainIntensity: 25, grainSize: 1, blendMode: 'screen',
-      brightness: 25, contrast: -15, saturation: -20, temperature: 0,
-      sepia: 5, vignette: 10, fade: 40,
+    softFade: { // 뽀얗고 매트한 파스텔
+      grainIntensity: 18, grainSize: 1, grainColor: 10, grainDistribution: 60, blendMode: 'screen',
+      brightness: 12, contrast: -15, brilliance: 15, saturation: -14,
+      fade: 35, vignette: 6,
+      highlightRolloff: 30, pinkViolet: 8, bloom: 15,
     },
-    ccdPop: {
-      grainIntensity: 25, grainSize: 1, blendMode: 'screen',
-      brightness: 13, contrast: 18, saturation: 28, temperature: -8,
-      sepia: 0, vignette: 5, fade: 5,
-      cyan: 8, magenta: 8, yellow: -5, key: 0,
+    ccdPop: { // 2000년대 디카: 쨍하고 살짝 차가운 색, 번지는 빛
+      grainIntensity: 10, grainSize: 1, grainColor: 30, grainDistribution: 50, blendMode: 'screen',
+      brightness: 6, contrast: 18, saturation: 18, temperature: -10, magenta: 4,
+      vivid: 35, blueTone: 15, bloom: 20,
     },
-    tokyoVivid: {
-      grainIntensity: 30, grainSize: 1, blendMode: 'overlay',
-      brightness: 8, contrast: 25, saturation: 25, temperature: -20,
-      sepia: 0, vignette: 20, fade: 5,
-      cyan: 15, magenta: 8, yellow: -12, key: 0,
+    tokyoVivid: { // 차갑고 선명한 도시
+      grainIntensity: 22, grainSize: 1, grainColor: 20, grainDistribution: 45, blendMode: 'overlay',
+      brightness: 4, contrast: 20, saturation: 12, temperature: -16,
+      vignette: 15,
+      splitTone: 20, splitToneStyle: 'teal-orange', blueTone: 25, vivid: 40, halation: 10,
     },
-    cityPop: {
-      grainIntensity: 20, grainSize: 1, blendMode: 'screen',
-      brightness: 20, contrast: 5, saturation: 18, temperature: 12,
-      sepia: 8, vignette: 5, fade: 18,
-      cyan: 8, magenta: 15, yellow: 5, key: -3,
+    cityPop: { // 80년대 레트로: 핑크빛 파스텔, 은은한 빛
+      grainIntensity: 20, grainSize: 1, grainColor: 20, grainDistribution: 50, blendMode: 'screen',
+      brightness: 10, contrast: 2, saturation: 8, temperature: 8, magenta: 10,
+      fade: 18, vignette: 6,
+      highlightRolloff: 25, pinkViolet: 25, bloom: 18,
     },
-    // Toned down to 75% of the original look; at full strength it was too heavy.
-    hongKongNoir: {
-      grainIntensity: 38, grainSize: 2, blendMode: 'multiply',
-      brightness: -13, contrast: 21, saturation: -14, temperature: 6,
-      sepia: 8, vignette: 29, fade: 3,
-      cyan: -6, magenta: -4, yellow: 9, key: 9,
+    hongKongNoir: { // 청록 그림자·따뜻한 빛·할레이션의 밤 (예전 세기의 약 80%)
+      grainIntensity: 32, grainSize: 2, grainColor: 25, grainDistribution: 30, blendMode: 'multiply',
+      brightness: -17, contrast: 22, saturation: -14, temperature: 10,
+      fade: 4, vignette: 32,
+      highlightRolloff: 15, splitTone: 45, splitToneStyle: 'teal-orange', greenTone: 20, halation: 35,
     },
-    californiaSun: {
-      grainIntensity: 20, grainSize: 1, blendMode: 'screen',
-      brightness: 17, contrast: -5, saturation: 10, temperature: 15,
-      sepia: 5, vignette: 10, fade: 15,
-      cyan: -5, magenta: 5, yellow: 15, key: -2,
+    californiaSun: { // 햇살 가득 따뜻하고 밝게
+      grainIntensity: 18, grainSize: 1, grainColor: 15, grainDistribution: 55, blendMode: 'screen',
+      brightness: 14, contrast: 4, brilliance: 18, saturation: 12, temperature: 22,
+      fade: 8, vignette: 6,
+      highlightRolloff: 35, greenTone: -20, vivid: 10, bloom: 25, halation: 14,
     },
-    forestMist: {
-      grainIntensity: 30, grainSize: 2, blendMode: 'multiply',
-      brightness: 7, contrast: -8, saturation: -5, temperature: -12,
-      sepia: 0, vignette: 18, fade: 18,
-      cyan: 12, magenta: -8, yellow: 8, key: 5,
+    forestMist: { // 차분한 숲, 안개 낀 녹색
+      grainIntensity: 26, grainSize: 2, grainColor: 20, grainDistribution: 40, blendMode: 'overlay',
+      brightness: 4, contrast: -10, saturation: -14, temperature: -10,
+      fade: 24, vignette: 15,
+      greenTone: 40, blueTone: 8, negative: 25, bloom: 14,
     },
-    manhattanSoft: {
-      grainIntensity: 18, grainSize: 1, blendMode: 'screen',
-      brightness: 13, contrast: -12, saturation: -25, temperature: 18,
-      sepia: 18, vignette: 12, fade: 20,
-      cyan: -4, magenta: 4, yellow: 8, key: 0,
+    manhattanSoft: { // 따뜻하고 빛바랜 도시 오후
+      grainIntensity: 16, grainSize: 1, grainColor: 15, grainDistribution: 55, blendMode: 'screen',
+      brightness: 10, contrast: -12, saturation: -24, temperature: 4,
+      fade: 26, vignette: 10,
+      highlightRolloff: 40, splitTone: 25, splitToneStyle: 'teal-cream', blueTone: 10, bloom: 10,
     },
-    // Toned down to 75% of the original look; at full strength it was too heavy.
-    midnightBlue: {
-      grainIntensity: 29, grainSize: 1, blendMode: 'overlay',
-      brightness: -10, contrast: 14, saturation: -23, temperature: -19,
-      sepia: 0, vignette: 21, fade: 6,
-      cyan: 14, magenta: -4, yellow: -9, key: 6,
+    midnightBlue: { // 남색 밤공기 (예전 세기의 약 80%)
+      grainIntensity: 26, grainSize: 1, grainColor: 25, grainDistribution: 35, blendMode: 'overlay',
+      brightness: -16, contrast: 16, saturation: -22, temperature: -26,
+      vignette: 26,
+      splitTone: 22, splitToneStyle: 'blue-gold', blueTone: -48, halation: 12,
     },
-    // ----- Film-character presets (use the tone controls) -----
-    emerald400: { // green-leaning everyday film
-      grainIntensity: 30, grainSize: 1, blendMode: 'overlay',
-      brightness: 5, contrast: 8, saturation: 6, temperature: 0,
-      sepia: 0, vignette: 10, fade: 0,
-      cyan: 0, magenta: 0, yellow: 0, key: 0,
-      toneShadowR: -8, toneShadowG: 8, toneShadowB: -2,
-      toneHighlightR: -12, toneHighlightG: 10, toneHighlightB: -4,
-      toneLiftR: 4, toneLiftG: 10, toneLiftB: 6, toneShoulder: 30,
+    emerald400: { // 녹색이 살아 있는 일상 필름
+      grainIntensity: 26, grainSize: 1, grainColor: 22, grainDistribution: 45, blendMode: 'overlay',
+      brightness: 4, contrast: 10, saturation: 4, temperature: 2, magenta: -4,
+      fade: 6, vignette: 10,
+      highlightRolloff: 25, greenTone: 30, vivid: 15,
     },
-    rose800: { // expired / tungsten-balanced rose cast, coarse grain
-      grainIntensity: 40, grainSize: 2, blendMode: 'overlay',
-      brightness: 5, contrast: 4, saturation: -4, temperature: 3,
-      sepia: 0, vignette: 16, fade: 0,
-      cyan: -6, magenta: 0, yellow: 0, key: 0,
-      toneShadowR: 8, toneShadowG: -2, toneShadowB: 3,
-      toneHighlightR: 18, toneHighlightG: -5, toneHighlightB: 3,
-      toneLiftR: 12, toneLiftG: 4, toneLiftB: 7, toneShoulder: 40,
+    rose800: { // 장미빛이 도는 거친 고감도 필름
+      grainIntensity: 38, grainSize: 2, grainColor: 35, grainDistribution: 30, blendMode: 'overlay',
+      brightness: 4, contrast: 4, saturation: -6, temperature: 4, magenta: 8,
+      fade: 12, vignette: 14,
+      highlightRolloff: 25, pinkViolet: 30, halation: 22,
     },
-    lilac160: { // faded violet shift
-      grainIntensity: 25, grainSize: 1, blendMode: 'screen',
-      brightness: 7, contrast: -6, saturation: -12, temperature: -2,
-      sepia: 0, vignette: 8, fade: 0,
-      cyan: 0, magenta: 0, yellow: 0, key: 0,
-      toneShadowR: 3, toneShadowG: -3, toneShadowB: 10,
-      toneHighlightR: 10, toneHighlightG: -8, toneHighlightB: 14,
-      toneLiftR: 12, toneLiftG: 8, toneLiftB: 18, toneShoulder: 35,
+    lilac160: { // 빛바랜 라일락
+      grainIntensity: 20, grainSize: 1, grainColor: 15, grainDistribution: 55, blendMode: 'screen',
+      brightness: 8, contrast: -8, saturation: -16, temperature: -6,
+      fade: 22,
+      highlightRolloff: 25, purpleShadow: 45, pinkViolet: 22, bloom: 12,
     },
-    warmMono: { // sepia-toned black & white print
-      grainIntensity: 45, grainSize: 2, blendMode: 'overlay',
-      brightness: 3, contrast: 16, saturation: -100, temperature: 0,
-      sepia: 40, vignette: 25, fade: 0,
-      cyan: 0, magenta: 0, yellow: 0, key: 0,
-      toneLiftR: 14, toneLiftG: 10, toneLiftB: 6, toneShoulder: 30,
+    warmMono: { // 세피아 흑백 인화
+      grainIntensity: 40, grainSize: 2, grainColor: 0, grainDistribution: 25, blendMode: 'overlay',
+      brightness: 2, contrast: 18, brilliance: 10, saturation: -100,
+      sepia: 35, fade: 6, vignette: 24,
+      highlightRolloff: 25,
     },
-    streetPositive: { // punchy positive film: deep contrast, warm light, cool shadows
-      grainIntensity: 35, grainSize: 1, blendMode: 'overlay',
-      brightness: -3, contrast: 30, saturation: 16, temperature: 4,
-      sepia: 0, vignette: 30, fade: 0,
-      cyan: -4, magenta: 4, yellow: 6, key: 5,
-      toneShadowR: -2, toneShadowG: 0, toneShadowB: 5,
-      toneHighlightR: 6, toneHighlightG: 2, toneHighlightB: -3, toneShoulder: 20,
+    streetPositive: { // 진하고 단단한 포지티브 필름
+      grainIntensity: 28, grainSize: 1, grainColor: 15, grainDistribution: 40, blendMode: 'overlay',
+      brightness: -3, contrast: 28, saturation: 10, temperature: 4,
+      vignette: 26,
+      highlightRolloff: 10, splitTone: 15, splitToneStyle: 'teal-orange', vivid: 30, halation: 8,
     },
-    amalfiBlue: { // bright Mediterranean blues, sunny highlights
-      grainIntensity: 15, grainSize: 1, blendMode: 'screen',
-      brightness: 13, contrast: 12, saturation: 26, temperature: 4,
-      sepia: 0, vignette: 6, fade: 4,
-      cyan: 5, magenta: 2, yellow: -2, key: -2,
-      toneShadowR: -3, toneShadowG: 2, toneShadowB: 6,
-      toneHighlightR: 3, toneHighlightG: 2, toneHighlightB: -2, toneShoulder: 20,
+    amalfiBlue: { // 지중해의 맑은 파랑
+      grainIntensity: 14, grainSize: 1, grainColor: 15, grainDistribution: 55, blendMode: 'screen',
+      brightness: 10, contrast: 10, brilliance: 10, saturation: 14, temperature: 8,
+      vignette: 6,
+      highlightRolloff: 25, blueTone: 40, vivid: 20, bloom: 10,
     },
-    cross100: { // cross-processed: blue shadows, yellow-green highlights
-      grainIntensity: 30, grainSize: 1, blendMode: 'overlay',
-      brightness: 3, contrast: 28, saturation: 20, temperature: 0,
-      sepia: 0, vignette: 22, fade: 0,
-      cyan: 0, magenta: 0, yellow: 0, key: 0,
-      toneShadowR: -6, toneShadowG: 0, toneShadowB: 14,
-      toneHighlightR: 6, toneHighlightG: 16, toneHighlightB: -20,
-      toneLiftR: 0, toneLiftG: 0, toneLiftB: 8, toneShoulder: 10,
+    cross100: { // 크로스 현상: 파란 그림자, 노란 녹색 하이라이트
+      grainIntensity: 28, grainSize: 1, grainColor: 25, grainDistribution: 35, blendMode: 'overlay',
+      brightness: 3, contrast: 24, saturation: 10, temperature: -4, magenta: -6,
+      vignette: 20,
+      splitTone: 35, splitToneStyle: 'blue-gold', greenTone: -20, halation: 8,
     },
   };
 
