@@ -1226,7 +1226,20 @@
       });
 
       // 가운데가 0인 슬라이더(−100~100)는 0 위치에 짧은 세로선을 표시한다
-      if (Number(slider.min) < 0 && Number(slider.max) > 0) wrapper.classList.add('has-center-mark');
+      if (Number(slider.min) < 0 && Number(slider.max) > 0) {
+        wrapper.classList.add('has-center-mark');
+        // 마우스·손가락으로 끌 때 0 근처(±3, 화면에서 약 8px)에서는 0에 붙어 잠깐 멈춘다.
+        // 키보드·화살표 버튼은 원하는 값으로 정확히 가야 하므로 끌 때만.
+        // 이 리스너는 아래 sliders의 input 처리보다 먼저 등록돼서, 값을 0으로 바꾼 뒤에 그림·저장이 진행된다.
+        let dragging = false;
+        slider.addEventListener('pointerdown', () => { dragging = true; });
+        const stopDragging = () => { dragging = false; };
+        window.addEventListener('pointerup', stopDragging);
+        window.addEventListener('pointercancel', stopDragging);
+        slider.addEventListener('input', () => {
+          if (dragging && slider.value !== '0' && Math.abs(Number(slider.value)) <= 3) slider.value = '0';
+        });
+      }
 
       slider.addEventListener('input', updateStepperState);
       slider.addEventListener('sliderstepperchange', updateStepperState);
