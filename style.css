@@ -867,12 +867,40 @@ body.light-mode .theme-toggle .sun { display: block; }
   cursor: pointer;
 }
 
+/* PC: 슬라이더를 줄 높이(18px) 안에서 세로 가운데에 둔다. 예전처럼 글자 기준선에 붙어 있으면
+   가운데 0 표시선(아래)과 3.5px 어긋난다. 높이는 그대로라 간격은 바뀌지 않는다. */
 .slider-stepper {
-  display: block;
+  display: flex;
+  align-items: center;
+  min-height: 18px;
 }
 
 .slider-stepper-button {
   display: none;
+}
+
+/* 가운데가 0인 슬라이더(−100~100): 0 위치에 짧은 세로선. 모바일은 좌우 화살표 폭이 같아서 가운데가 그대로 0이다. */
+.slider-stepper.has-center-mark {
+  position: relative;
+}
+
+.slider-stepper.has-center-mark::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--text-muted);
+  opacity: 0.55;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.slider-stepper.has-center-mark .slider {
+  position: relative;
+  z-index: 1; /* 손잡이가 선을 덮도록 */
 }
 
 .slider::-webkit-slider-thumb {

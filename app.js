@@ -1193,12 +1193,9 @@
         increaseButton.disabled = value >= Number(slider.max);
       };
 
-      wrapper.addEventListener('click', (event) => {
-        const button = event.target.closest('.slider-stepper-button');
-        if (!button || button.disabled) return;
-        // 화살표 한 번 = 정해진 눈금 한 칸. 그레인 크기는 슬라이더 자체 단위(1), 그 외는 data-stepper-step 또는 10.
+      // 화살표 한 번 = 정해진 눈금 한 칸. 그레인 크기는 슬라이더 자체 단위(1), 그 외는 data-stepper-step 또는 10.
+      const stepSlider = (isDecrease) => {
         const step = Number(slider.dataset.stepperStep || (slider.id === 'grainSize' ? slider.step : 10)) || 1;
-        const isDecrease = button.dataset.direction === 'decrease';
         const currentValue = Number(slider.value);
         // 눈금 위에 있으면 한 칸 이동, 눈금 사이에 있으면 그 방향의 가장 가까운 눈금으로 이동 (모든 슬라이더 공통)
         const isOnStep = Number.isInteger(currentValue / step);
@@ -1210,7 +1207,26 @@
         slider.value = String(nextValue);
         slider.dispatchEvent(new Event('input', { bubbles: true }));
         slider.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+
+      wrapper.addEventListener('click', (event) => {
+        const button = event.target.closest('.slider-stepper-button');
+        if (!button || button.disabled) return;
+        stepSlider(button.dataset.direction === 'decrease');
       });
+
+      // PC: 슬라이더를 누른 뒤 Shift+화살표 키는 화살표 버튼과 같은 단위(10, 그레인 강도 5)로 움직인다.
+      // Shift 없이 누르면 브라우저 기본 동작대로 1씩 움직인다.
+      slider.addEventListener('keydown', (event) => {
+        if (!event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+        const isDecrease = event.key === 'ArrowLeft' || event.key === 'ArrowDown';
+        if (!isDecrease && event.key !== 'ArrowRight' && event.key !== 'ArrowUp') return;
+        event.preventDefault();
+        stepSlider(isDecrease);
+      });
+
+      // 가운데가 0인 슬라이더(−100~100)는 0 위치에 짧은 세로선을 표시한다
+      if (Number(slider.min) < 0 && Number(slider.max) > 0) wrapper.classList.add('has-center-mark');
 
       slider.addEventListener('input', updateStepperState);
       slider.addEventListener('sliderstepperchange', updateStepperState);
