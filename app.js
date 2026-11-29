@@ -55,6 +55,7 @@
   const highlightRolloff = document.getElementById('highlightRolloff');
   const splitTone = document.getElementById('splitTone');
   const greenTone = document.getElementById('greenTone');
+  const blueTone = document.getElementById('blueTone');
   const colorDensity = document.getElementById('colorDensity');
   const filmSoftness = document.getElementById('filmSoftness');
   const bloom = document.getElementById('bloom');
@@ -141,6 +142,7 @@
     focusX: document.getElementById('focusXVal'),
     focusY: document.getElementById('focusYVal'),
     greenTone: document.getElementById('greenToneVal'),
+    blueTone: document.getElementById('blueToneVal'),
     colorDensity: document.getElementById('colorDensityVal'),
     filmSoftness: document.getElementById('filmSoftnessVal'),
     bloom: document.getElementById('bloomVal'),
@@ -317,7 +319,7 @@
     brightness: 0, contrast: 0, saturation: 0, temperature: 0,
     brilliance: 0, vibrance: 0,
     sepia: 0, vignette: 0, fade: 0,
-    highlightRolloff: 0, splitTone: 0, splitToneStyle: 'teal-orange', purpleShadow: 0, pinkViolet: 0, greenTone: 0, colorDensity: 0, vivid: 0, negative: 0,
+    highlightRolloff: 0, splitTone: 0, splitToneStyle: 'teal-orange', purpleShadow: 0, pinkViolet: 0, greenTone: 0, blueTone: 0, colorDensity: 0, vivid: 0, negative: 0,
     focusShape: 'circle', focusBlur: 0, focusRange: 40, focusX: 50, focusY: 50,
     filmSoftness: 0, bloom: 0, halation: 0,
     cyan: 0, magenta: 0, yellow: 0, key: 0,
@@ -1072,6 +1074,7 @@
       focusY: parseInt(focusY.value),
       focusShape: currentFocusShape,
       greenTone: parseInt(greenTone.value),
+      blueTone: parseInt(blueTone.value),
       colorDensity: parseInt(colorDensity.value),
       filmSoftness: parseInt(filmSoftness.value),
       bloom: parseInt(bloom.value),
@@ -1121,6 +1124,7 @@
     currentFocusShape = s.focusShape || 'circle';
     syncFocusShapeUI();
     greenTone.value = s.greenTone || 0;
+    blueTone.value = s.blueTone || 0;
     colorDensity.value = s.colorDensity || 0;
     filmSoftness.value = s.filmSoftness || 0;
     bloom.value = s.bloom || 0;
@@ -1152,7 +1156,7 @@
   // ===== Controls Event Listeners =====
   const sliders = [
     grainIntensity, grainSize, grainColor, grainDistribution, brightness, contrast, saturation, temperature,
-    brilliance, vibrance, highlightRolloff, splitTone, purpleShadow, pinkViolet, greenTone, colorDensity, vivid, negative, focusBlur, focusRange, focusX, focusY, filmSoftness, bloom, halation, 
+    brilliance, vibrance, highlightRolloff, splitTone, purpleShadow, pinkViolet, greenTone, blueTone, colorDensity, vivid, negative, focusBlur, focusRange, focusX, focusY, filmSoftness, bloom, halation, 
     sepia, vignette, fade, cyan, magenta, yellow, key
   ];
 
@@ -1281,6 +1285,7 @@
       focusY: Number(focusY.value),
       focusShape: currentFocusShape,
       greenTone: Number(greenTone.value),
+      blueTone: Number(blueTone.value),
       colorDensity: Number(colorDensity.value),
       filmSoftness: Number(filmSoftness.value),
       bloom: Number(bloom.value),
@@ -3213,6 +3218,7 @@
       focusX: numOr('focusX', 50),
       focusY: numOr('focusY', 50),
       greenTone: num('greenTone'),
+      blueTone: num('blueTone'),
       density: num('colorDensity'),
       softness: num('filmSoftness'),
       bloom: num('bloom'),
@@ -3320,6 +3326,26 @@
       table[i * 3 + 2] = cb * w;
     }
     greenTintCache = { amount, table };
+    return table;
+  }
+
+  // 푸른 톤 전체 빛 밝기별 RGB 표 (녹색 톤과 같은 밝기 가중치). 값 ±100일 때 더하는 양:
+  // + 하늘빛 파랑 R−12 G+2 B+14 / − 남색 R−10 G−4 B+16 (초록을 많이 빼면 보랏빛이 된다)
+  let blueTintCache = { amount: 0, table: null };
+  function getBlueTintTable(amount) {
+    if (blueTintCache.amount === amount) return blueTintCache.table;
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const [cr, cg, cb] = amount > 0 ? [-12, 2, 14] : [-10, -4, 16];
+    const a = Math.abs(amount);
+    const table = new Float32Array(256 * 3);
+    for (let i = 0; i < 256; i++) {
+      const l = i / 255;
+      const w = a * smooth(0, 0.2, l) * (1 - 0.7 * smooth(0.85, 1.0, l));
+      table[i * 3] = cr * w;
+      table[i * 3 + 1] = cg * w;
+      table[i * 3 + 2] = cb * w;
+    }
+    blueTintCache = { amount, table };
     return table;
   }
 
@@ -3714,7 +3740,7 @@
     const brillianceTable = brl > 0 ? getBrillianceTable(brl) : null;
 
     // 필름 색 준비
-    const filmColorActive = fx.rolloff > 0 || fx.splitTone > 0 || fx.greenTone !== 0 || fx.density > 0
+    const filmColorActive = fx.rolloff > 0 || fx.splitTone > 0 || fx.greenTone !== 0 || fx.blueTone !== 0 || fx.density > 0
       || fx.purple > 0 || fx.pink > 0 || fx.vivid > 0 || fx.negative > 0;
     const negativeTable = fx.negative > 0 ? getNegativeTable(fx.negative) : null;
     const fxNegative = fx.negative;
@@ -3737,6 +3763,13 @@
     const greenToneSat = 0.2 * Math.abs(fx.greenTone);
     // 녹색 톤(세 번째 조정, 사용자: 보라빛처럼 사진 전체에서 녹색 느낌이 나게): 밝기별 녹색 빛도 입힌다
     const greenTintTable = fx.greenTone !== 0 ? getGreenTintTable(fx.greenTone) : null;
+    // 푸른 톤: 녹색 톤과 같은 방식. 파란 색상(하늘·물)을 +는 하늘빛(시안) 쪽으로 최대 25°, −는 남색 쪽으로 최대 18° 돌리고
+    // (남색 쪽을 25°까지 돌리면 하늘이 보랏빛이 된다) 채도 +15%, 남색 쪽은 최대 10% 짙게.
+    // 그리고 사진 전체에 밝기별 푸른 빛을 입힌다.
+    const blueMatrix = fx.blueTone !== 0 ? getHueRotateMatrix((fx.blueTone > 0 ? -25 : -18) * fx.blueTone) : null;
+    const blueToneSat = 0.15 * Math.abs(fx.blueTone);
+    const blueToneLight = fx.blueTone < 0 ? 0.1 * fx.blueTone : 0;
+    const blueTintTable = fx.blueTone !== 0 ? getBlueTintTable(fx.blueTone) : null;
     // 반복문 안에서 객체를 찾지 않도록 지역 변수로 꺼내 둔다
     // 스플릿 톤(사용자: 100이 약하다): 세기를 s·(1+s)로 키운다. 50이면 0.75배, 100이면 2배로
     // 낮은 값은 크게 안 바뀌고 끝으로 갈수록 드라마틱해진다.
@@ -3898,6 +3931,37 @@
           if (li < 0) li = 0; else if (li > 255) li = 255;
           const o = li * 3;
           r += greenTintTable[o]; g += greenTintTable[o + 1]; b += greenTintTable[o + 2];
+        }
+        // 푸른 톤: 파란 계열(색상 약 160°~260°)만 색상을 돌린다. 피부·초록·빨강은 범위 밖이라 그대로.
+        if (blueMatrix && b > r) {
+          const max = g > b ? g : b;
+          const min = r;
+          const d = max - min;
+          if (d > 3) {
+            const hue = max === b ? 60 * ((r - g) / d) + 240 : 60 * ((b - r) / d) + 120;
+            let wgt = Math.max(0, 1 - Math.abs(hue - 210) / 50);
+            wgt = wgt * wgt * (3 - 2 * wgt) * Math.min(1, d / 12);
+            if (wgt > 0) {
+              const m = blueMatrix;
+              const nr = m[0] * r + m[1] * g + m[2] * b;
+              const ng = m[3] * r + m[4] * g + m[5] * b;
+              const nb = m[6] * r + m[7] * g + m[8] * b;
+              r += (nr - r) * wgt; g += (ng - g) * wgt; b += (nb - b) * wgt;
+              const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+              const ks = 1 + blueToneSat * wgt;
+              const tone = 1 + blueToneLight * wgt;
+              r = (gray + ks * (r - gray)) * tone;
+              g = (gray + ks * (g - gray)) * tone;
+              b = (gray + ks * (b - gray)) * tone;
+            }
+          }
+        }
+        // 푸른 톤 전체 빛: 모든 픽셀에 밝기별로 푸른색을 더한다 (흰색은 거의 그대로)
+        if (blueTintTable) {
+          let li = (0.2126 * r + 0.7152 * g + 0.0722 * b) | 0;
+          if (li < 0) li = 0; else if (li > 255) li = 255;
+          const o = li * 3;
+          r += blueTintTable[o]; g += blueTintTable[o + 1]; b += blueTintTable[o + 2];
         }
         // 비비드: 중간 톤 S자 대비 + 빨강·초록만 진하고 짙게 (피부색은 빨강 범위 밖이라 거의 그대로)
         if (vividTable) {
