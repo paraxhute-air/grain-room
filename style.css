@@ -534,7 +534,8 @@ body.light-mode .logo svg {
   /* 스크롤바가 생겨도 안쪽 폭이 바뀌지 않게 자리를 미리 비워 둔다. 양쪽에 같은 폭을 둬서 가운데 정렬 유지.
      (맥에서 스크롤바가 내용 위에 겹쳐 뜨는 설정이면 폭이 0이라 영향 없음) */
   scrollbar-gutter: stable both-edges;
-  padding: 16px;
+  /* 좌우는 비워 둔 스크롤바 자리(양쪽 약 11px)만큼 여백을 줄여, 슬라이더 폭을 예전(스크롤바 있을 때)과 비슷하게 */
+  padding: 16px 10px;
   margin-bottom: 36px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
