@@ -422,11 +422,12 @@
               <input type="range" id="halation" min="0" max="100" value="0" class="slider">
             </div>
             <h4 class="control-subtitle">아웃포커스</h4>
-            <div class="control-group" title="선명하게 남길 모양. 원형은 한 점 주변, 틸트시프트는 가로 띠">
+            <div class="control-group" title="선명하게 남길 모양. 원형은 한 점 주변, 틸트시프트는 가로 띠, 인물은 사람(또는 주인공)만">
               <label class="label-text">모양</label>
               <div class="btn-group" id="focusShape">
                 <button type="button" class="btn-option active" data-value="circle">원형</button>
                 <button type="button" class="btn-option" data-value="tilt">틸트시프트</button>
+                <button type="button" class="btn-option" data-value="person">인물</button>
               </div>
             </div>
             <div class="control-group" title="바깥쪽을 얼마나 흐리게 할지. 0이면 꺼집니다">
@@ -436,12 +437,26 @@
               </label>
               <input type="range" id="focusBlur" min="0" max="100" value="0" class="slider">
             </div>
-            <div class="control-group" title="선명하게 남는 영역의 크기">
+            <div class="control-group" id="focusRangeGroup" title="선명하게 남는 영역의 크기">
               <label>
                 <span class="label-text">범위</span>
                 <span class="label-value" id="focusRangeVal">40</span>
               </label>
               <input type="range" id="focusRange" min="0" max="100" value="40" class="slider">
+            </div>
+            <div class="control-group" id="focusXGroup" title="선명한 중심의 가로 위치 (왼쪽 0 ~ 오른쪽 100)">
+              <label>
+                <span class="label-text">가로 위치</span>
+                <span class="label-value" id="focusXVal">50</span>
+              </label>
+              <input type="range" id="focusX" min="0" max="100" value="50" class="slider">
+            </div>
+            <div class="control-group" id="focusYGroup" title="선명한 중심의 세로 위치 (위 0 ~ 아래 100)">
+              <label>
+                <span class="label-text">세로 위치</span>
+                <span class="label-value" id="focusYVal">50</span>
+              </label>
+              <input type="range" id="focusY" min="0" max="100" value="50" class="slider">
             </div>
             <!-- 화면에서 뺀 조절 항목. 값 저장·프리셋·계산은 그대로라 이 값을 쓰는 프리셋과 예전에 편집한 사진의 결과가 바뀌지 않는다 -->
             <div class="retired-controls" hidden>
@@ -493,20 +508,6 @@
                   <span class="label-value" id="filmSoftnessVal">0</span>
                 </label>
                 <input type="range" id="filmSoftness" min="0" max="100" value="0" class="slider">
-              </div>
-              <div class="control-group" id="focusXGroup" title="선명한 중심의 가로 위치 (왼쪽 0 ~ 오른쪽 100)">
-                <label>
-                  <span class="label-text">가로 위치</span>
-                  <span class="label-value" id="focusXVal">50</span>
-                </label>
-                <input type="range" id="focusX" min="0" max="100" value="50" class="slider">
-              </div>
-              <div class="control-group" title="선명한 중심의 세로 위치 (위 0 ~ 아래 100)">
-                <label>
-                  <span class="label-text">세로 위치</span>
-                  <span class="label-value" id="focusYVal">50</span>
-                </label>
-                <input type="range" id="focusY" min="0" max="100" value="50" class="slider">
               </div>
             </div>
           </div>

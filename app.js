@@ -72,6 +72,8 @@
   const focusY = document.getElementById('focusY');
   const focusShapeGroup = document.getElementById('focusShape');
   const focusXGroup = document.getElementById('focusXGroup');
+  const focusYGroup = document.getElementById('focusYGroup');
+  const focusRangeGroup = document.getElementById('focusRangeGroup');
   const blendModeGroup = document.getElementById('blendMode');
   const grainPresetGroup = document.getElementById('grainPresets');
 
@@ -1443,10 +1445,14 @@
     scheduleApply();
   });
 
-  // 아웃포커스 모양: 틸트시프트는 가로 띠라 가로 위치를 쓰지 않는다
+  // 아웃포커스 모양: 틸트시프트는 가로 띠라 가로 위치를 쓰지 않는다.
+  // 인물은 사람 모양을 그대로 따라가므로 범위·위치를 쓰지 않는다.
   function syncFocusShapeUI() {
     focusShapeGroup.querySelectorAll('.btn-option').forEach((b) => b.classList.toggle('active', b.dataset.value === currentFocusShape));
-    focusXGroup.hidden = currentFocusShape === 'tilt';
+    const isPerson = currentFocusShape === 'person';
+    focusXGroup.hidden = currentFocusShape !== 'circle';
+    focusYGroup.hidden = isPerson;
+    focusRangeGroup.hidden = isPerson;
   }
   focusShapeGroup.addEventListener('click', (e) => {
     const btn = e.target.closest('.btn-option');
@@ -1456,6 +1462,12 @@
     syncFocusShapeUI();
     clearPresetState();
     saveCurrentSettings();
+    // 인물: 지난번에 인식을 불러오지 못했으면 다시 눌렀을 때 한 번 더 시도한다
+    if (currentFocusShape === 'person' && currentIndex !== -1) {
+      const pixels = images[currentIndex].originalPixels;
+      if (personMasks.get(pixels)?.failed) personMasks.delete(pixels);
+      if (Number(focusBlur.value) > 0) ensurePersonMask(pixels);
+    }
     scheduleApply();
   });
 
@@ -1466,7 +1478,7 @@
   let focusGuideActive = false;
   function updateFocusGuide() {
     // 손을 뗀 뒤에도 화살표로 바뀐 값을 점선이 사라지는 동안 반영하도록 모양은 늘 다시 그린다
-    if (currentIndex === -1) { focusGuide.classList.remove('is-visible'); return; }
+    if (currentIndex === -1 || currentFocusShape === 'person') { focusGuide.classList.remove('is-visible'); return; }
     const rect = canvas.getBoundingClientRect();
     const wrapRect = canvasWrapper.getBoundingClientRect();
     const w = canvas.width, h = canvas.height;
@@ -2874,6 +2886,7 @@
 
     // Single export (current image)
     const exportOverlay = { ...textOverlay, showEditorUI: false };
+    await preparePersonMaskForExport(images[currentIndex]);
     renderImageToContext(ectx, images[currentIndex], exportCanvas.width, exportCanvas.height, true, exportOverlay);
 
     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -2961,6 +2974,7 @@
         });
         const exportOverlay = { ...tOverlay, showEditorUI: false };
 
+        await preparePersonMaskForExport(imgData);
         renderImageToContext(ectx, imgData, exportCanvas.width, exportCanvas.height, true, exportOverlay);
         
         // Convert to Blob
@@ -3027,6 +3041,7 @@
     // Force showEditorUI false for export
     const exportOverlay = { ...tOverlay, showEditorUI: false };
 
+    await preparePersonMaskForExport(imgData);
     renderImageToContext(ectx, imgData, exportCanvas.width, exportCanvas.height, true, exportOverlay);
 
     const dataUrl = exportCanvas.toDataURL(mimeType, quality);
@@ -3146,7 +3161,7 @@
     const sh = Math.max(1, Math.round(h * PREVIEW_SCALE));
     const smallPixels = getPreviewSource(imgData, sw, sh);
     previewCanvas.width = sw; previewCanvas.height = sh;
-    renderImageToContext(previewCtx, { ...imgData, originalPixels: smallPixels }, sw, sh, false, null,
+    renderImageToContext(previewCtx, { ...imgData, originalPixels: smallPixels, personMaskKey: imgData.originalPixels }, sw, sh, false, null,
       { previewScale: PREVIEW_SCALE, skipOverlay: true });
     ctx.save();
     ctx.clearRect(0, 0, w, h);
@@ -3505,7 +3520,88 @@
   // 원래 크기로 늘려(이중선형) 마스크에 따라 원본 → 약한 흐림 → 강한 흐림 순으로 섞는다.
   // 최대 흐림 반경 = 강도 × 사진 대각선의 1.5% (미리보기·내보내기 결과가 같다).
   // 투명도를 곱한 값으로 흐려 투명한 PNG 가장자리가 어두워지지 않게 한다. 투명도 자체는 흐리지 않는다.
-  function applyFocusBlur(pixels, w, h, amount, shape, range, centerX, centerY) {
+  // ===== 인물 인식 (아웃포커스 > 인물) =====
+  // 구글 MediaPipe의 인물 분리 모델(selfie_segmenter)을 처음 "인물"을 쓸 때만 불러온다.
+  // 내려받는 양: 실행 파일(WASM) 약 3.3MB + 모델 0.25MB, 이후엔 브라우저 캐시. 사진은 기기 안에서만 처리한다.
+  // 세 모델을 비교해 골랐다: selfie_multiclass(16MB)는 느리고(200ms+) 나을 게 없었고,
+  // deeplab_v3(2.8MB)는 경계가 뭉개지고 전신 사진에서 팔다리를 놓쳤다.
+  const MEDIAPIPE_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3';
+  const PERSON_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite';
+  const PERSON_MASK_MAX = 512; // 인식은 긴 변 512px로 줄여서 한다 (빠르고, 결과는 부드럽게 늘려 쓴다)
+  // 원본 픽셀(ImageData) → 인식 중이면 Promise, 끝나면 { mask, mw, mh } / { empty: true } / { failed: true }.
+  // 자르기·회전하면 원본 픽셀이 새 객체가 되므로 자동으로 다시 인식한다. 저장하지 않는다(새로고침하면 다시 인식).
+  const personMasks = new WeakMap();
+  let personSegmenterPromise = null;
+
+  function loadPersonSegmenter() {
+    if (!personSegmenterPromise) {
+      personSegmenterPromise = (async () => {
+        const vision = await import(`${MEDIAPIPE_BASE}/vision_bundle.mjs`);
+        const fileset = await vision.FilesetResolver.forVisionTasks(`${MEDIAPIPE_BASE}/wasm`);
+        return vision.ImageSegmenter.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: PERSON_MODEL_URL, delegate: 'CPU' },
+          runningMode: 'IMAGE',
+          outputConfidenceMasks: true,
+          outputCategoryMask: false,
+        });
+      })();
+      // 실패하면 다음에 처음부터 다시 시도할 수 있게 비운다
+      personSegmenterPromise.catch(() => { personSegmenterPromise = null; });
+    }
+    return personSegmenterPromise;
+  }
+
+  function ensurePersonMask(pixels) {
+    const cached = personMasks.get(pixels);
+    if (cached) return Promise.resolve(cached);
+    showToast(personSegmenterPromise ? '인물을 찾는 중...' : '인물 인식을 준비하는 중...', 10000);
+    const job = (async () => {
+      let entry;
+      try {
+        const segmenter = await loadPersonSegmenter();
+        const scale = Math.min(1, PERSON_MASK_MAX / Math.max(pixels.width, pixels.height));
+        const full = document.createElement('canvas');
+        full.width = pixels.width; full.height = pixels.height;
+        full.getContext('2d').putImageData(pixels, 0, 0);
+        const small = document.createElement('canvas');
+        small.width = Math.max(1, Math.round(pixels.width * scale));
+        small.height = Math.max(1, Math.round(pixels.height * scale));
+        const sctx = small.getContext('2d');
+        sctx.imageSmoothingQuality = 'high';
+        sctx.drawImage(full, 0, 0, small.width, small.height);
+        const result = segmenter.segment(small);
+        const conf = result.confidenceMasks[0]; // 이 모델은 결과가 하나: 사람일 확률(0~1)
+        const mw = conf.width, mh = conf.height;
+        const mask = new Float32Array(conf.getAsFloat32Array()); // 결과를 닫으면 사라지므로 복사
+        if (result.close) result.close();
+        // 경계를 살짝 부드럽게 (512px 기준 반경 2px)
+        blurPlane(mask, mw, mh, Math.max(1, Math.round(Math.max(mw, mh) / 256)));
+        let area = 0;
+        for (let i = 0; i < mask.length; i++) if (mask[i] > 0.5) area++;
+        // 사람이 사진의 0.5%도 안 되면 못 찾은 것으로 본다
+        entry = area / mask.length < 0.005 ? { empty: true } : { mask, mw, mh };
+        showToast(entry.empty ? '사진에서 인물을 찾지 못했어요.' : '인물을 찾았어요.', entry.empty ? 2500 : 1200);
+      } catch (err) {
+        console.error('인물 인식 실패', err);
+        entry = { failed: true };
+        showToast('인물 인식을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.', 3000);
+      }
+      personMasks.set(pixels, entry);
+      if (currentIndex !== -1 && images[currentIndex].originalPixels === pixels) scheduleApply();
+      return entry;
+    })();
+    personMasks.set(pixels, job);
+    return job;
+  }
+
+  // 저장 전에: 인물 아웃포커스를 쓰는 사진은 인식이 끝날 때까지 기다린다
+  async function preparePersonMaskForExport(imgData) {
+    const s = imgData.settings || {};
+    if (s.focusShape === 'person' && Number(s.focusBlur) > 0) await ensurePersonMask(imgData.originalPixels);
+  }
+
+  // person: 인물 모양일 때 { mask, mw, mh } (사람일 확률 0~1, 줄인 크기)
+  function applyFocusBlur(pixels, w, h, amount, shape, range, centerX, centerY, person = null) {
     const diag = Math.hypot(w, h);
     const maxR = amount * 0.015 * diag;
     if (maxR < 0.5) return;
@@ -3516,12 +3612,26 @@
     const colIndex = getScratch('focusColIndex', Int32Array, w);
     for (let x = 0; x < w; x++) colIndex[x] = (x / f) | 0;
 
-    // 줄이기: 칸마다 투명도를 곱한 색의 평균
+    // 인물 마스크 좌표 (원래 크기 x·y → 마스크 칸): 가까운 칸과, 부드러운 경계용 네 칸 섞기
+    let pMask = null, pmw = 0, pmh = 0, pmx = null, pmx1 = null, pmtx = null;
+    if (person) {
+      pMask = person.mask; pmw = person.mw; pmh = person.mh;
+      pmx = getScratch('focusPmx', Int32Array, w); pmx1 = getScratch('focusPmx1', Int32Array, w); pmtx = getScratch('focusPmtx', Float32Array, w);
+      for (let x = 0; x < w; x++) {
+        const fxp = Math.min(pmw - 1, Math.max(0, ((x + 0.5) * pmw) / w - 0.5));
+        pmx[x] = fxp | 0; pmx1[x] = Math.min(pmw - 1, pmx[x] + 1); pmtx[x] = fxp - pmx[x];
+      }
+    }
+
+    // 줄이기: 칸마다 투명도를 곱한 색의 평균.
+    // 인물 모양이면 사람일수록 무게를 빼서 배경 색만 흐린다 (사람 색이 배경으로 번져 생기는 테두리 방지)
     for (let y = 0; y < h; y++) {
       const rowBase = ((y / f) | 0) * sw;
+      const pRow = pMask ? Math.min(pmh - 1, ((y + 0.5) * pmh / h) | 0) * pmw : 0;
       for (let x = 0; x < w; x++) {
         const i = (y * w + x) * 4, si = rowBase + colIndex[x];
-        const a = pixels[i + 3] / 255;
+        let a = pixels[i + 3] / 255;
+        if (pMask) a *= 1 - pMask[pRow + pmx[x]];
         l1[0][si] += pixels[i] * a; l1[1][si] += pixels[i + 1] * a; l1[2][si] += pixels[i + 2] * a; l1[3][si] += a;
         count[si]++;
       }
@@ -3538,6 +3648,7 @@
     const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const cx = centerX * w, cy = centerY * h, half = diag / 2;
     const isTilt = shape === 'tilt';
+    const isPerson = !!pMask;
     const edge0 = isTilt ? 0.03 + 0.3 * range : 0.05 + 0.6 * range;
     const edge1 = edge0 + (isTilt ? 0.2 : 0.25);
 
@@ -3557,9 +3668,22 @@
       const y0 = fy | 0, y1 = Math.min(sh - 1, y0 + 1), ty = fy - y0;
       const row0 = y0 * sw, row1 = y1 * sw;
       const dy = (y - cy) / half;
+      let pr0 = 0, pr1 = 0, pty = 0;
+      if (isPerson) {
+        const fyp = Math.min(pmh - 1, Math.max(0, ((y + 0.5) * pmh) / h - 0.5));
+        const py0 = fyp | 0;
+        pr0 = py0 * pmw; pr1 = Math.min(pmh - 1, py0 + 1) * pmw; pty = fyp - py0;
+      }
       for (let x = 0; x < w; x++) {
         let m = rowMask;
-        if (!isTilt) {
+        if (isPerson) {
+          // 사람일 확률을 네 칸 섞어 읽고, 사람이면 선명(0), 배경이면 흐림(1)
+          const tx0 = pmtx[x], x0 = pmx[x], x1 = pmx1[x];
+          const conf = (pMask[pr0 + x0] * (1 - tx0) + pMask[pr0 + x1] * tx0) * (1 - pty)
+            + (pMask[pr1 + x0] * (1 - tx0) + pMask[pr1 + x1] * tx0) * pty;
+          m = 1 - smooth(0.2, 0.8, conf);
+          if (m <= 0) continue;
+        } else if (!isTilt) {
           const dx = (x - cx) / half;
           m = smooth(edge0, edge1, Math.sqrt(dx * dx + dy * dy));
           if (m <= 0) continue;
@@ -4141,7 +4265,15 @@
     // 아웃포커스는 렌즈에서 생기는 흐림이라 필름 효과(해상력·번짐·그레인)보다 먼저
     if (fx.focusBlur > 0) {
       const shape = isExport ? (s.focusShape || 'circle') : currentFocusShape;
-      applyFocusBlur(dst, w, h, fx.focusBlur, shape, fx.focusRange, fx.focusX, fx.focusY);
+      if (shape !== 'person') {
+        applyFocusBlur(dst, w, h, fx.focusBlur, shape, fx.focusRange, fx.focusX, fx.focusY);
+      } else {
+        // 인물 인식 결과는 원본 픽셀 기준 (작은 미리보기는 personMaskKey로 원본을 알려 준다)
+        const maskKey = imgData.personMaskKey || imgData.originalPixels;
+        const pm = personMasks.get(maskKey);
+        if (pm && pm.mask) applyFocusBlur(dst, w, h, fx.focusBlur, shape, fx.focusRange, fx.focusX, fx.focusY, pm);
+        else if (!pm && !isExport) ensurePersonMask(maskKey); // 끝나면 다시 그린다. 그 전엔 흐림 없이
+      }
     }
     if (fx.softness > 0) applyFilmSoftness(dst, w, h, fx.softness);
     if (fx.bloom > 0 || fx.halation > 0) applyGlow(dst, w, h, fx.bloom, fx.halation);
