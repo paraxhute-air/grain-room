@@ -325,7 +325,8 @@
 
   const DEFAULT_SETTINGS = {
     settingsVersion: SETTINGS_VERSION,
-    grainIntensity: 30, grainSize: 2, grainColor: 0, grainDistribution: 0, blendMode: 'overlay',
+    // 새 사진은 그레인 없이 시작한다 (사용자 요청). 크기·블렌드 모드는 그레인을 켤 때 쓰는 기본값
+    grainIntensity: 0, grainSize: 2, grainColor: 0, grainDistribution: 0, blendMode: 'overlay',
     brightness: 0, contrast: 0, saturation: 0, temperature: 0,
     brilliance: 0, vibrance: 0,
     sepia: 0, vignette: 0, fade: 0,
