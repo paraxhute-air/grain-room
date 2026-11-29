@@ -868,7 +868,7 @@ body.light-mode .theme-toggle .sun { display: block; }
 }
 
 /* PC: 슬라이더를 줄 높이(18px) 안에서 세로 가운데에 둔다. 예전처럼 글자 기준선에 붙어 있으면
-   가운데 0 표시선(아래)과 3.5px 어긋난다. 높이는 그대로라 간격은 바뀌지 않는다. */
+   눈금(아래)과 3.5px 어긋난다. 높이는 그대로라 간격은 바뀌지 않는다. */
 .slider-stepper {
   display: flex;
   align-items: center;
@@ -885,27 +885,33 @@ body.light-mode .theme-toggle .sun { display: block; }
   outline-offset: 6px;
 }
 
-/* 가운데가 0인 슬라이더(−100~100): 0 위치에 짧은 세로선. 모바일은 좌우 화살표 폭이 같아서 가운데가 그대로 0이다. */
-.slider-stepper.has-center-mark {
+/* 눈금: 모든 편집 슬라이더에 25% · 50% · 75% 세 개 (0~100은 25·50·75, −100~100은 −50·0·50).
+   손잡이(14px) 가운데가 닿는 범위 안에서 나누므로 양 끝 7px을 뺀다.
+   막대(가운데 4px)와 겹치는 부분은 비워서, 반투명한 색이 겹쳐 밝아지지 않게 한다. */
+.slider-stepper.has-ticks {
   position: relative;
+  --tick: linear-gradient(to bottom, rgba(255, 255, 255, 0.18) 0 4px, transparent 4px 8px, rgba(255, 255, 255, 0.18) 8px 12px); /* 슬라이더 막대와 같은 색 */
 }
 
-.slider-stepper.has-center-mark::before {
+.slider-stepper.has-ticks::before {
   content: '';
   position: absolute;
-  left: 50%;
+  left: 7px;
+  right: 7px;
   top: 50%;
-  width: 2px;
   height: 12px;
-  border-radius: 1px;
-  background: rgba(255, 255, 255, 0.18); /* 슬라이더 막대와 같은 색 */
-  transform: translate(-50%, -50%);
+  transform: translateY(-50%);
+  /* 퍼센트 위치는 (너비 − 2px) 기준이라 25%·75%를 0.5px씩 보정해 선 가운데를 정확히 맞춘다 */
+  background:
+    var(--tick) calc(25% - 0.5px) 0 / 2px 100% no-repeat,
+    var(--tick) 50% 0 / 2px 100% no-repeat,
+    var(--tick) calc(75% + 0.5px) 0 / 2px 100% no-repeat;
   pointer-events: none;
 }
 
-.slider-stepper.has-center-mark .slider {
+.slider-stepper.has-ticks .slider {
   position: relative;
-  z-index: 1; /* 손잡이가 선을 덮도록 */
+  z-index: 1; /* 손잡이가 눈금을 덮도록 */
 }
 
 .slider::-webkit-slider-thumb {
@@ -1919,6 +1925,11 @@ body.light-mode .theme-toggle .sun { display: block; }
 
   .slider-stepper .slider {
     width: 100%;
+  }
+
+  .slider-stepper.has-ticks::before {
+    left: calc(46px + 7px);
+    right: calc(46px + 7px);
   }
 
   .slider-stepper-button {
