@@ -316,7 +316,15 @@
   // Note text filled in when the note is turned on with an empty field
   const DEFAULT_NOTE_TEXT = 'Grain Room.';
 
+  // 밝기: 슬라이더 ±100이 예전 ±60의 효과다 (사용자: ±100까지 갈 필요가 없었다).
+  // 한 칸에 더하는 밝기 = 2.55 × 0.6. 예전 값으로 저장된 사진은 불러올 때 upgradeSettings에서 한 번 바꾼다.
+  const BRIGHTNESS_SCALE = 0.6;
+  const BRIGHTNESS_STEP = 2.55 * BRIGHTNESS_SCALE;
+  // 설정 형식 버전. 2: 밝기를 새 단위로 저장
+  const SETTINGS_VERSION = 2;
+
   const DEFAULT_SETTINGS = {
+    settingsVersion: SETTINGS_VERSION,
     grainIntensity: 30, grainSize: 2, grainColor: 0, grainDistribution: 0, blendMode: 'overlay',
     brightness: 0, contrast: 0, saturation: 0, temperature: 0,
     brilliance: 0, vibrance: 0,
@@ -386,6 +394,22 @@
   function nextAddedAt() {
     lastAddedAt = Math.max(Date.now(), lastAddedAt + 1);
     return lastAddedAt;
+  }
+
+  // 저장해 둔 설정을 지금 형식으로. 새 사진(저장분 없음)은 기본값.
+  function upgradeSettings(saved) {
+    const settings = { ...DEFAULT_SETTINGS, ...(saved || {}) };
+    if (saved && !(saved.settingsVersion >= 2)) {
+      // 예전 밝기 값 → 새 단위 (예전 30 = 새 50). 효과는 그대로다.
+      const toNew = (v) => Math.max(-100, Math.min(100, Math.round((Number(v) || 0) / BRIGHTNESS_SCALE)));
+      settings.brightness = toNew(settings.brightness);
+      if (settings.autoCorrectBase) settings.autoCorrectBase = { ...settings.autoCorrectBase, brightness: toNew(settings.autoCorrectBase.brightness) };
+      if (settings.presetBaseSettings && settings.presetBaseSettings.brightness !== undefined) {
+        settings.presetBaseSettings = { ...settings.presetBaseSettings, brightness: toNew(settings.presetBaseSettings.brightness) };
+      }
+    }
+    settings.settingsVersion = SETTINGS_VERSION;
+    return settings;
   }
 
   function getPersistedImageData(imgData) {
@@ -505,81 +529,82 @@
   }
 
   // ===== Presets =====
+  // 밝기 값은 새 단위(예전 값 ÷ 0.6, 반올림)
   const PRESETS = {
     golden200: {
       grainIntensity: 35, grainSize: 1, blendMode: 'overlay',
-      brightness: 5, contrast: 10, saturation: -10, temperature: 10,
+      brightness: 8, contrast: 10, saturation: -10, temperature: 10,
       sepia: 8, vignette: 20, fade: 5,
     },
     silverStreet: {
       grainIntensity: 45, grainSize: 1, blendMode: 'overlay',
-      brightness: -5, contrast: 30, saturation: -100, temperature: 0,
+      brightness: -8, contrast: 30, saturation: -100, temperature: 0,
       sepia: 0, vignette: 40, fade: 0,
     },
     vintageWarm: {
       grainIntensity: 50, grainSize: 2, blendMode: 'multiply',
-      brightness: 10, contrast: -5, saturation: -30, temperature: 25,
+      brightness: 17, contrast: -5, saturation: -30, temperature: 25,
       sepia: 35, vignette: 30, fade: 15,
     },
     softFade: {
       grainIntensity: 25, grainSize: 1, blendMode: 'screen',
-      brightness: 15, contrast: -15, saturation: -20, temperature: 0,
+      brightness: 25, contrast: -15, saturation: -20, temperature: 0,
       sepia: 5, vignette: 10, fade: 40,
     },
     ccdPop: {
       grainIntensity: 25, grainSize: 1, blendMode: 'screen',
-      brightness: 8, contrast: 18, saturation: 28, temperature: -8,
+      brightness: 13, contrast: 18, saturation: 28, temperature: -8,
       sepia: 0, vignette: 5, fade: 5,
       cyan: 8, magenta: 8, yellow: -5, key: 0,
     },
     tokyoVivid: {
       grainIntensity: 30, grainSize: 1, blendMode: 'overlay',
-      brightness: 5, contrast: 25, saturation: 25, temperature: -20,
+      brightness: 8, contrast: 25, saturation: 25, temperature: -20,
       sepia: 0, vignette: 20, fade: 5,
       cyan: 15, magenta: 8, yellow: -12, key: 0,
     },
     cityPop: {
       grainIntensity: 20, grainSize: 1, blendMode: 'screen',
-      brightness: 12, contrast: 5, saturation: 18, temperature: 12,
+      brightness: 20, contrast: 5, saturation: 18, temperature: 12,
       sepia: 8, vignette: 5, fade: 18,
       cyan: 8, magenta: 15, yellow: 5, key: -3,
     },
     // Toned down to 75% of the original look; at full strength it was too heavy.
     hongKongNoir: {
       grainIntensity: 38, grainSize: 2, blendMode: 'multiply',
-      brightness: -8, contrast: 21, saturation: -14, temperature: 6,
+      brightness: -13, contrast: 21, saturation: -14, temperature: 6,
       sepia: 8, vignette: 29, fade: 3,
       cyan: -6, magenta: -4, yellow: 9, key: 9,
     },
     californiaSun: {
       grainIntensity: 20, grainSize: 1, blendMode: 'screen',
-      brightness: 10, contrast: -5, saturation: 10, temperature: 15,
+      brightness: 17, contrast: -5, saturation: 10, temperature: 15,
       sepia: 5, vignette: 10, fade: 15,
       cyan: -5, magenta: 5, yellow: 15, key: -2,
     },
     forestMist: {
       grainIntensity: 30, grainSize: 2, blendMode: 'multiply',
-      brightness: 4, contrast: -8, saturation: -5, temperature: -12,
+      brightness: 7, contrast: -8, saturation: -5, temperature: -12,
       sepia: 0, vignette: 18, fade: 18,
       cyan: 12, magenta: -8, yellow: 8, key: 5,
     },
     manhattanSoft: {
       grainIntensity: 18, grainSize: 1, blendMode: 'screen',
-      brightness: 8, contrast: -12, saturation: -25, temperature: 18,
+      brightness: 13, contrast: -12, saturation: -25, temperature: 18,
       sepia: 18, vignette: 12, fade: 20,
       cyan: -4, magenta: 4, yellow: 8, key: 0,
     },
     // Toned down to 75% of the original look; at full strength it was too heavy.
     midnightBlue: {
       grainIntensity: 29, grainSize: 1, blendMode: 'overlay',
-      brightness: -6, contrast: 14, saturation: -23, temperature: -19,
+      brightness: -10, contrast: 14, saturation: -23, temperature: -19,
       sepia: 0, vignette: 21, fade: 6,
       cyan: 14, magenta: -4, yellow: -9, key: 6,
     },
     // ----- Film-character presets (use the tone controls) -----
     emerald400: { // green-leaning everyday film
       grainIntensity: 30, grainSize: 1, blendMode: 'overlay',
-      brightness: 3, contrast: 8, saturation: 6, temperature: 0,
+      brightness: 5, contrast: 8, saturation: 6, temperature: 0,
       sepia: 0, vignette: 10, fade: 0,
       cyan: 0, magenta: 0, yellow: 0, key: 0,
       toneShadowR: -8, toneShadowG: 8, toneShadowB: -2,
@@ -588,7 +613,7 @@
     },
     rose800: { // expired / tungsten-balanced rose cast, coarse grain
       grainIntensity: 40, grainSize: 2, blendMode: 'overlay',
-      brightness: 3, contrast: 4, saturation: -4, temperature: 3,
+      brightness: 5, contrast: 4, saturation: -4, temperature: 3,
       sepia: 0, vignette: 16, fade: 0,
       cyan: -6, magenta: 0, yellow: 0, key: 0,
       toneShadowR: 8, toneShadowG: -2, toneShadowB: 3,
@@ -597,7 +622,7 @@
     },
     lilac160: { // faded violet shift
       grainIntensity: 25, grainSize: 1, blendMode: 'screen',
-      brightness: 4, contrast: -6, saturation: -12, temperature: -2,
+      brightness: 7, contrast: -6, saturation: -12, temperature: -2,
       sepia: 0, vignette: 8, fade: 0,
       cyan: 0, magenta: 0, yellow: 0, key: 0,
       toneShadowR: 3, toneShadowG: -3, toneShadowB: 10,
@@ -606,14 +631,14 @@
     },
     warmMono: { // sepia-toned black & white print
       grainIntensity: 45, grainSize: 2, blendMode: 'overlay',
-      brightness: 2, contrast: 16, saturation: -100, temperature: 0,
+      brightness: 3, contrast: 16, saturation: -100, temperature: 0,
       sepia: 40, vignette: 25, fade: 0,
       cyan: 0, magenta: 0, yellow: 0, key: 0,
       toneLiftR: 14, toneLiftG: 10, toneLiftB: 6, toneShoulder: 30,
     },
     streetPositive: { // punchy positive film: deep contrast, warm light, cool shadows
       grainIntensity: 35, grainSize: 1, blendMode: 'overlay',
-      brightness: -2, contrast: 30, saturation: 16, temperature: 4,
+      brightness: -3, contrast: 30, saturation: 16, temperature: 4,
       sepia: 0, vignette: 30, fade: 0,
       cyan: -4, magenta: 4, yellow: 6, key: 5,
       toneShadowR: -2, toneShadowG: 0, toneShadowB: 5,
@@ -621,7 +646,7 @@
     },
     amalfiBlue: { // bright Mediterranean blues, sunny highlights
       grainIntensity: 15, grainSize: 1, blendMode: 'screen',
-      brightness: 8, contrast: 12, saturation: 26, temperature: 4,
+      brightness: 13, contrast: 12, saturation: 26, temperature: 4,
       sepia: 0, vignette: 6, fade: 4,
       cyan: 5, magenta: 2, yellow: -2, key: -2,
       toneShadowR: -3, toneShadowG: 2, toneShadowB: 6,
@@ -629,7 +654,7 @@
     },
     cross100: { // cross-processed: blue shadows, yellow-green highlights
       grainIntensity: 30, grainSize: 1, blendMode: 'overlay',
-      brightness: 2, contrast: 28, saturation: 20, temperature: 0,
+      brightness: 3, contrast: 28, saturation: 20, temperature: 0,
       sepia: 0, vignette: 22, fade: 0,
       cyan: 0, magenta: 0, yellow: 0, key: 0,
       toneShadowR: -6, toneShadowG: 0, toneShadowB: 14,
@@ -809,7 +834,7 @@
               height: h,
               originalPixels: pixels,
               thumbnail: thumbCanvas.toDataURL('image/jpeg', 0.7),
-              settings: { ...DEFAULT_SETTINGS, ...(persisted.settings || {}) },
+              settings: upgradeSettings(persisted.settings),
               backupImage: normalizedImage,
               backupWidth: w,
               backupHeight: h,
@@ -1638,7 +1663,8 @@
 
     // 밝기: 범위의 가운데가 목표 범위의 가운데로 가도록 (상한에 걸려도 가운데는 맞춘다)
     const offset = ((targetLo + targetHi) / 2 - 128) / factor + 128 - (lo + hi) / 2;
-    const brightnessValue = clampValue(offset / 2.55);
+    // 밝기 슬라이더는 ±100이 예전 ±60이라, 다른 값의 상한(±60) 대신 ±100까지 (보정 세기는 예전과 같다)
+    const brightnessValue = Math.max(-100, Math.min(100, Math.round(offset / BRIGHTNESS_STEP)));
 
     // 색온도: 보정 뒤 빨강 평균과 파랑 평균이 같아지는 쪽으로 세기만큼만
     let temperatureValue = 0;
@@ -1651,7 +1677,7 @@
     // 그런 곳이 거의 없는 사진에도 기본으로 조금은 넣는다.
     let edgeCount = 0;
     for (let v = 0; v < 256; v++) {
-      const mapped = factor * (v + brightnessValue * 2.55 - 128) + 128;
+      const mapped = factor * (v + brightnessValue * BRIGHTNESS_STEP - 128) + 128;
       if (mapped < 51 || mapped > 217) edgeCount += histogram[v];
     }
     const edgeRatio = samples > 0 ? edgeCount / samples : 0;
@@ -3952,9 +3978,9 @@
       let b = srcData[i + 2];
 
       // 1. Brightness
-      r += bri * 2.55;
-      g += bri * 2.55;
-      b += bri * 2.55;
+      r += bri * BRIGHTNESS_STEP;
+      g += bri * BRIGHTNESS_STEP;
+      b += bri * BRIGHTNESS_STEP;
 
       // 2. Contrast
       r = contrastFactor * (r - 128) + 128;
