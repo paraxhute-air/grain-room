@@ -309,4 +309,5 @@
   - ★3.5: Vintage Warm, Midnight Blue, City Pop, Tokyo Vivid, Emerald 400, Rose 800
   - ★3: Amalfi Blue(Tokyo Vivid·CCD Pop과 겹침), California Sun(Golden 200과 겹침), Forest Mist(녹색 없으면 탁함), Cross 100
   - ★2.5: Manhattan Soft(Vintage Warm·Soft Fade 사이), Lilac 160(아직 미묘)
-- 알게 된 점(손대지 않음): 프리셋을 적용하면 프리셋에 없는 아웃포커스 값도 기본값(흐림 0)으로 섞여 꺼진다. 아웃포커스는 렌즈 효과라 프리셋과 별개로 두는 게 맞아 보인다.
+- 알게 된 점 → 고침(사용자 승인): 프리셋을 적용하면 프리셋에 없는 아웃포커스 값도 기본값(흐림 0, 원형, 범위 40, 가운데)으로 섞여 꺼졌다. 아웃포커스는 렌즈 효과라 프리셋과 별개 → applyPresetStrength에서 아웃포커스 5개(모양·흐림·범위·가로·세로)는 지금 값을 그대로 둔다(PRESET_KEEP_KEYS).
+  - 검증: 틸트시프트·흐림 65·범위 25·위치(30,60) 상태에서 HK Noir 적용, 강도 40%, CCD Pop으로 바꾸기, "없음" 모두 아웃포커스 그대로(대비만 22 → 9 → 18 → 0으로 바뀜). 인물 모드에서 Silver Street 적용해도 인물 유지.

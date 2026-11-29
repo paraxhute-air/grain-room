@@ -1381,6 +1381,9 @@
     updatePresetStrengthUI();
   }
 
+  // 아웃포커스는 색감이 아니라 렌즈 효과라 프리셋이 건드리지 않는다 (프리셋을 바꾸거나 강도를 움직여도 그대로)
+  const PRESET_KEEP_KEYS = ['focusShape', 'focusBlur', 'focusRange', 'focusX', 'focusY'];
+
   function applyPresetStrength() {
     if (!activePresetId || !presetBaseSettings) return;
 
@@ -1388,7 +1391,12 @@
     const ratio = Number(presetStrength.value) / 100;
     const baseSettings = { ...DEFAULT_TONE, ...presetBaseSettings };
     const mixedSettings = { ...baseSettings };
+    const currentSettings = getEditorSettings();
     Object.keys(baseSettings).forEach((key) => {
+      if (PRESET_KEEP_KEYS.includes(key)) {
+        mixedSettings[key] = currentSettings[key];
+        return;
+      }
       // 블렌드 모드·스플릿 톤 색 조합처럼 글자 값은 섞을 수 없어서 강도 50%를 기준으로 고른다
       if (typeof baseSettings[key] === 'string') {
         mixedSettings[key] = ratio >= 0.5 ? targetSettings[key] : baseSettings[key];
