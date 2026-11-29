@@ -272,7 +272,7 @@
               <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
             </h3>
             <div class="control-group">
-              <button type="button" id="btnAutoCorrect" class="btn btn-ghost btn-full btn-auto-correct" title="사진에 맞춰 밝기·대비·휘도·색온도·생동감 자동 보정" aria-pressed="false">
+              <button type="button" id="btnAutoCorrect" class="btn btn-ghost btn-full btn-auto-correct" title="사진에 맞춰 밝기·대비·휘도·색온도·채도 자동 보정" aria-pressed="false">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
                 <span class="auto-correct-label">자동 보정</span>
               </button>
@@ -305,13 +305,6 @@
               </label>
               <input type="range" id="saturation" min="-100" max="100" value="0" class="slider">
             </div>
-            <div class="control-group" title="옅은 색일수록 많이 바뀌고 피부색은 덜 바뀝니다">
-              <label>
-                <span class="label-text">생동감</span>
-                <span class="label-value" id="vibranceVal">0</span>
-              </label>
-              <input type="range" id="vibrance" min="-100" max="100" value="0" class="slider">
-            </div>
             <div class="control-group">
               <label>
                 <span class="label-text">색온도</span>
@@ -319,44 +312,12 @@
               </label>
               <input type="range" id="temperature" min="-100" max="100" value="0" class="slider">
             </div>
-          </div>
-
-          <!-- CMYK Section -->
-          <div class="control-section">
-            <h3 class="section-title">
-              <span class="title-content">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20L12 2z"/></svg>
-                CMYK
-              </span>
-              <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-            </h3>
-            <div class="control-group">
+            <div class="control-group" title="초록↔분홍. +는 분홍, −는 초록">
               <label>
-                <span class="label-text">Cyan (청록)</span>
-                <span class="label-value" id="cyanVal">0</span>
-              </label>
-              <input type="range" id="cyan" min="-100" max="100" value="0" class="slider">
-            </div>
-            <div class="control-group">
-              <label>
-                <span class="label-text">Magenta (자홍)</span>
+                <span class="label-text">틴트</span>
                 <span class="label-value" id="magentaVal">0</span>
               </label>
               <input type="range" id="magenta" min="-100" max="100" value="0" class="slider">
-            </div>
-            <div class="control-group">
-              <label>
-                <span class="label-text">Yellow (노랑)</span>
-                <span class="label-value" id="yellowVal">0</span>
-              </label>
-              <input type="range" id="yellow" min="-100" max="100" value="0" class="slider">
-            </div>
-            <div class="control-group">
-              <label>
-                <span class="label-text">Key (검정)</span>
-                <span class="label-value" id="keyVal">0</span>
-              </label>
-              <input type="range" id="key" min="-100" max="100" value="0" class="slider">
             </div>
           </div>
 
@@ -369,35 +330,7 @@
               </span>
               <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
             </h3>
-            <div class="control-group">
-              <label>
-                <span class="label-text">세피아</span>
-                <span class="label-value" id="sepiaVal">0</span>
-              </label>
-              <input type="range" id="sepia" min="0" max="100" value="0" class="slider">
-            </div>
-            <div class="control-group">
-              <label>
-                <span class="label-text">비네트</span>
-                <span class="label-value" id="vignetteVal">0</span>
-              </label>
-              <input type="range" id="vignette" min="0" max="100" value="0" class="slider">
-            </div>
-            <div class="control-group">
-              <label>
-                <span class="label-text">페이드</span>
-                <span class="label-value" id="fadeVal">0</span>
-              </label>
-              <input type="range" id="fade" min="0" max="100" value="0" class="slider">
-            </div>
-            <h4 class="control-subtitle">필름 색</h4>
-            <div class="control-group" title="밝은 부분이 하얗게 잘리지 않고 필름처럼 부드럽게 넘어갑니다">
-              <label>
-                <span class="label-text">하이라이트 롤오프</span>
-                <span class="label-value" id="highlightRolloffVal">0</span>
-              </label>
-              <input type="range" id="highlightRolloff" min="0" max="100" value="0" class="slider">
-            </div>
+            <h4 class="control-subtitle">색감</h4>
             <div class="control-group" title="그림자와 밝은 부분에 어울리는 두 색을 입힙니다">
               <label>
                 <span class="label-text">스플릿 톤</span>
@@ -409,20 +342,6 @@
                 <button class="btn-option" data-value="blue-gold">파랑·노랑</button>
               </div>
               <input type="range" id="splitTone" min="0" max="100" value="0" class="slider" aria-label="스플릿 톤 세기">
-            </div>
-            <div class="control-group" title="어두운 부분과 중간 톤에 보라색을 입힙니다. 밝은 부분과 흰색은 깨끗하게 남습니다">
-              <label>
-                <span class="label-text">보라빛</span>
-                <span class="label-value" id="purpleShadowVal">0</span>
-              </label>
-              <input type="range" id="purpleShadow" min="0" max="100" value="0" class="slider">
-            </div>
-            <div class="control-group" title="중간~밝은 톤에 분홍빛 보라를 입힙니다. 흰색은 거의 물들지 않습니다">
-              <label>
-                <span class="label-text">핑크 보라</span>
-                <span class="label-value" id="pinkVioletVal">0</span>
-              </label>
-              <input type="range" id="pinkViolet" min="0" max="100" value="0" class="slider">
             </div>
             <div class="control-group" title="사진 전체에 녹색 빛을 입히고 풀·나무 색을 바꿉니다. −는 노란 녹색, +는 청록 녹색">
               <label>
@@ -438,12 +357,19 @@
               </label>
               <input type="range" id="blueTone" min="-100" max="100" value="0" class="slider">
             </div>
-            <div class="control-group" title="색을 깊고 무겁게 만듭니다. 채도와 달리 밝기를 함께 눌러 튀지 않습니다">
+            <div class="control-group" title="어두운 부분과 중간 톤에 보라색을 입힙니다. 밝은 부분과 흰색은 깨끗하게 남습니다">
               <label>
-                <span class="label-text">색 농도</span>
-                <span class="label-value" id="colorDensityVal">0</span>
+                <span class="label-text">보라 톤</span>
+                <span class="label-value" id="purpleShadowVal">0</span>
               </label>
-              <input type="range" id="colorDensity" min="0" max="100" value="0" class="slider">
+              <input type="range" id="purpleShadow" min="0" max="100" value="0" class="slider">
+            </div>
+            <div class="control-group" title="중간~밝은 톤에 분홍빛 보라를 입힙니다. 흰색은 거의 물들지 않습니다">
+              <label>
+                <span class="label-text">핑크 톤</span>
+                <span class="label-value" id="pinkVioletVal">0</span>
+              </label>
+              <input type="range" id="pinkViolet" min="0" max="100" value="0" class="slider">
             </div>
             <div class="control-group" title="중간 톤 대비를 살짝 올리고 빨강·초록을 짙게 살립니다. 피부색은 거의 바뀌지 않습니다">
               <label>
@@ -459,13 +385,27 @@
               </label>
               <input type="range" id="negative" min="0" max="100" value="0" class="slider">
             </div>
-            <h4 class="control-subtitle">빛과 질감</h4>
-            <div class="control-group" title="디지털의 지나친 선명함을 걷어냅니다. 그레인은 선명하게 남습니다">
+            <div class="control-group" title="밝은 부분이 하얗게 잘리지 않고 필름처럼 부드럽게 넘어갑니다">
               <label>
-                <span class="label-text">필름 해상력</span>
-                <span class="label-value" id="filmSoftnessVal">0</span>
+                <span class="label-text">하이라이트 롤오프</span>
+                <span class="label-value" id="highlightRolloffVal">0</span>
               </label>
-              <input type="range" id="filmSoftness" min="0" max="100" value="0" class="slider">
+              <input type="range" id="highlightRolloff" min="0" max="100" value="0" class="slider">
+            </div>
+            <h4 class="control-subtitle">빛과 질감</h4>
+            <div class="control-group">
+              <label>
+                <span class="label-text">페이드</span>
+                <span class="label-value" id="fadeVal">0</span>
+              </label>
+              <input type="range" id="fade" min="0" max="100" value="0" class="slider">
+            </div>
+            <div class="control-group">
+              <label>
+                <span class="label-text">비네트</span>
+                <span class="label-value" id="vignetteVal">0</span>
+              </label>
+              <input type="range" id="vignette" min="0" max="100" value="0" class="slider">
             </div>
             <div class="control-group" title="밝은 부분이 은은하게 퍼지는 몽환적인 빛">
               <label>
@@ -503,19 +443,71 @@
               </label>
               <input type="range" id="focusRange" min="0" max="100" value="40" class="slider">
             </div>
-            <div class="control-group" id="focusXGroup" title="선명한 중심의 가로 위치 (왼쪽 0 ~ 오른쪽 100)">
-              <label>
-                <span class="label-text">가로 위치</span>
-                <span class="label-value" id="focusXVal">50</span>
-              </label>
-              <input type="range" id="focusX" min="0" max="100" value="50" class="slider">
-            </div>
-            <div class="control-group" title="선명한 중심의 세로 위치 (위 0 ~ 아래 100)">
-              <label>
-                <span class="label-text">세로 위치</span>
-                <span class="label-value" id="focusYVal">50</span>
-              </label>
-              <input type="range" id="focusY" min="0" max="100" value="50" class="slider">
+            <!-- 화면에서 뺀 조절 항목. 값 저장·프리셋·계산은 그대로라 이 값을 쓰는 프리셋과 예전에 편집한 사진의 결과가 바뀌지 않는다 -->
+            <div class="retired-controls" hidden>
+              <div class="control-group" title="옅은 색일수록 많이 바뀌고 피부색은 덜 바뀝니다">
+                <label>
+                  <span class="label-text">생동감</span>
+                  <span class="label-value" id="vibranceVal">0</span>
+                </label>
+                <input type="range" id="vibrance" min="-100" max="100" value="0" class="slider">
+              </div>
+              <div class="control-group">
+                <label>
+                  <span class="label-text">Cyan (청록)</span>
+                  <span class="label-value" id="cyanVal">0</span>
+                </label>
+                <input type="range" id="cyan" min="-100" max="100" value="0" class="slider">
+              </div>
+              <div class="control-group">
+                <label>
+                  <span class="label-text">Yellow (노랑)</span>
+                  <span class="label-value" id="yellowVal">0</span>
+                </label>
+                <input type="range" id="yellow" min="-100" max="100" value="0" class="slider">
+              </div>
+              <div class="control-group">
+                <label>
+                  <span class="label-text">Key (검정)</span>
+                  <span class="label-value" id="keyVal">0</span>
+                </label>
+                <input type="range" id="key" min="-100" max="100" value="0" class="slider">
+              </div>
+              <div class="control-group">
+                <label>
+                  <span class="label-text">세피아</span>
+                  <span class="label-value" id="sepiaVal">0</span>
+                </label>
+                <input type="range" id="sepia" min="0" max="100" value="0" class="slider">
+              </div>
+              <div class="control-group" title="색을 깊고 무겁게 만듭니다. 채도와 달리 밝기를 함께 눌러 튀지 않습니다">
+                <label>
+                  <span class="label-text">색 농도</span>
+                  <span class="label-value" id="colorDensityVal">0</span>
+                </label>
+                <input type="range" id="colorDensity" min="0" max="100" value="0" class="slider">
+              </div>
+              <div class="control-group" title="디지털의 지나친 선명함을 걷어냅니다. 그레인은 선명하게 남습니다">
+                <label>
+                  <span class="label-text">필름 해상력</span>
+                  <span class="label-value" id="filmSoftnessVal">0</span>
+                </label>
+                <input type="range" id="filmSoftness" min="0" max="100" value="0" class="slider">
+              </div>
+              <div class="control-group" id="focusXGroup" title="선명한 중심의 가로 위치 (왼쪽 0 ~ 오른쪽 100)">
+                <label>
+                  <span class="label-text">가로 위치</span>
+                  <span class="label-value" id="focusXVal">50</span>
+                </label>
+                <input type="range" id="focusX" min="0" max="100" value="50" class="slider">
+              </div>
+              <div class="control-group" title="선명한 중심의 세로 위치 (위 0 ~ 아래 100)">
+                <label>
+                  <span class="label-text">세로 위치</span>
+                  <span class="label-value" id="focusYVal">50</span>
+                </label>
+                <input type="range" id="focusY" min="0" max="100" value="50" class="slider">
+              </div>
             </div>
           </div>
 

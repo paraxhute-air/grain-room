@@ -744,7 +744,7 @@ body.light-mode .theme-toggle .sun { display: block; }
   display: none;
 }
 
-/* 효과 섹션 안의 작은 묶음 제목 (필름 색, 빛과 질감) */
+/* 효과 섹션 안의 작은 묶음 제목 (색감, 빛과 질감, 아웃포커스) */
 .control-subtitle {
   margin: 18px 0 10px;
   padding-top: 12px;
@@ -753,6 +753,13 @@ body.light-mode .theme-toggle .sun { display: block; }
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--text-muted);
+}
+
+/* 섹션 맨 처음에 오는 소제목은 위 구분선과 여백이 필요 없다 */
+.section-title + .control-subtitle {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
 }
 
 /* 스플릿 톤: 색 조합 버튼 아래에 세기 슬라이더 */

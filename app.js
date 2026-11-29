@@ -1645,12 +1645,13 @@
     const edgeRatio = samples > 0 ? edgeCount / samples : 0;
     const brillianceValue = Math.max(0, clampValue((20 + 150 * edgeRatio) * s));
 
-    // 생동감: 보정 뒤 평균 색 진하기가 옅을수록 올린다. 흑백에 가까운 사진은 건드리지 않는다.
-    let vibranceValue = 0;
+    // 채도: 보정 뒤 평균 색 진하기가 옅을수록 올린다. 흑백에 가까운 사진은 건드리지 않는다.
+    // (예전엔 생동감으로 올렸는데 생동감을 화면에서 빼면서 채도로 바꿨다. 채도는 이미 진한 색까지 올리므로 절반만)
+    let saturationValue = 0;
     if (toneSamples > 0) {
       const meanChroma = factor * sumChroma / toneSamples;
       if (meanChroma >= 4) {
-        vibranceValue = Math.max(0, clampValue(Math.max(0, (64 - meanChroma) / 64) * 80 * s));
+        saturationValue = Math.max(0, clampValue(Math.max(0, (64 - meanChroma) / 64) * 40 * s));
       }
     }
 
@@ -1659,16 +1660,18 @@
       contrast: contrastValue,
       temperature: temperatureValue,
       brilliance: brillianceValue,
-      vibrance: vibranceValue
+      saturation: saturationValue,
+      // 생동감은 화면에서 뺐다. 자동 보정 때 0으로 맞추고, 취소하면 원래 값으로 돌아간다.
+      vibrance: 0
     };
   }
 
-  const autoCorrectTargets = { brightness, contrast, temperature, brilliance, vibrance };
+  const autoCorrectTargets = { brightness, contrast, temperature, brilliance, saturation, vibrance };
 
   function setAutoCorrectSliders(values) {
     Object.keys(autoCorrectTargets).forEach((id) => {
-      // 예전에 저장된 취소 기준에는 휘도·생동감이 없으므로 0으로 본다
-      autoCorrectTargets[id].value = String(values[id] ?? 0);
+      // 예전에 저장된 취소 기준에는 휘도·생동감·채도가 없을 수 있다. 채도는 예전 자동 보정이 바꾸지 않았으므로 지금 값을 둔다.
+      autoCorrectTargets[id].value = String(values[id] ?? (id === 'saturation' ? autoCorrectTargets[id].value : 0));
       updateValueDisplay(autoCorrectTargets[id]);
       autoCorrectTargets[id].dispatchEvent(new Event('sliderstepperchange'));
     });
@@ -1682,7 +1685,7 @@
     btnAutoCorrect.querySelector('.auto-correct-label').textContent = applied ? '자동 보정 취소' : '자동 보정';
     btnAutoCorrect.title = applied
       ? '자동 보정 전 상태로 되돌리기'
-      : '사진에 맞춰 밝기·대비·휘도·색온도·생동감 자동 보정';
+      : '사진에 맞춰 밝기·대비·휘도·색온도·채도 자동 보정';
   }
 
   // 자동 보정이 바꾸는 값을 손으로 바꾸거나 프리셋을 고르면 "취소"할 기준이 사라진다
@@ -1710,6 +1713,9 @@
     }
 
     const next = computeAutoCorrection(imgData.originalPixels);
+    // 채도는 손으로 정해 둔 값을 존중한다: 낮춰 둔 사진(흑백 등)은 그대로, 그 외엔 올리기만 한다
+    const currentSaturation = Number(saturation.value);
+    next.saturation = currentSaturation < 0 ? currentSaturation : Math.max(currentSaturation, next.saturation);
     if (Object.keys(autoCorrectTargets).every((id) => Number(autoCorrectTargets[id].value) === next[id])) {
       showToast('더 보정할 부분이 없습니다.');
       return;
