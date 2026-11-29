@@ -531,6 +531,9 @@ body.light-mode .logo svg {
   border: 1px solid var(--border);
   border-radius: 4px;
   overflow-y: auto;
+  /* 스크롤바가 생겨도 안쪽 폭이 바뀌지 않게 자리를 미리 비워 둔다. 양쪽에 같은 폭을 둬서 가운데 정렬 유지.
+     (맥에서 스크롤바가 내용 위에 겹쳐 뜨는 설정이면 폭이 0이라 영향 없음) */
+  scrollbar-gutter: stable both-edges;
   padding: 16px;
   margin-bottom: 36px;
   scrollbar-width: thin;
@@ -1823,6 +1826,7 @@ body.light-mode .theme-toggle .sun { display: block; }
     box-shadow: 0 -8px 24px rgba(0,0,0,0.5);
     z-index: 101; /* Above overlay */
     overflow: hidden;
+    scrollbar-gutter: auto; /* 바텀 시트는 안쪽(.controls-panel)이 스크롤하므로 PC용 여백을 쓰지 않는다 */
     transform: translateY(100%);
     transition: transform 0.3s cubic-bezier(0.1, 0.9, 0.2, 1);
   }
