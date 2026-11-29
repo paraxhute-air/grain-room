@@ -890,7 +890,7 @@ body.light-mode .theme-toggle .sun { display: block; }
    막대(가운데 4px)와 겹치는 부분은 비워서, 반투명한 색이 겹쳐 밝아지지 않게 한다. */
 .slider-stepper.has-ticks {
   position: relative;
-  --tick: linear-gradient(to bottom, rgba(255, 255, 255, 0.18) 0 4px, transparent 4px 8px, rgba(255, 255, 255, 0.18) 8px 12px); /* 슬라이더 막대와 같은 색 */
+  --tick: linear-gradient(to bottom, rgba(255, 255, 255, 0.18) 0 3px, transparent 3px 7px, rgba(255, 255, 255, 0.18) 7px 10px); /* 슬라이더 막대와 같은 색 */
 }
 
 .slider-stepper.has-ticks::before {
@@ -899,13 +899,13 @@ body.light-mode .theme-toggle .sun { display: block; }
   left: 7px;
   right: 7px;
   top: 50%;
-  height: 12px;
+  height: 10px;
   transform: translateY(-50%);
-  /* 퍼센트 위치는 (너비 − 2px) 기준이라 25%·75%를 0.5px씩 보정해 선 가운데를 정확히 맞춘다 */
+  /* 퍼센트 위치는 (너비 − 선 두께 1.5px) 기준이라 25%·75%를 0.375px씩 보정해 선 가운데를 정확히 맞춘다 */
   background:
-    var(--tick) calc(25% - 0.5px) 0 / 2px 100% no-repeat,
-    var(--tick) 50% 0 / 2px 100% no-repeat,
-    var(--tick) calc(75% + 0.5px) 0 / 2px 100% no-repeat;
+    var(--tick) calc(25% - 0.375px) 0 / 1.5px 100% no-repeat,
+    var(--tick) 50% 0 / 1.5px 100% no-repeat,
+    var(--tick) calc(75% + 0.375px) 0 / 1.5px 100% no-repeat;
   pointer-events: none;
 }
 
